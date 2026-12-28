@@ -5,6 +5,9 @@
 <p align="center"><b>Money, without the headache.</b><br>
 A money tracker for young Bangladesh. It opens on one number: what you can spend today.</p>
 
+<p align="center"><a href="https://github.com/saadferozee/finora/releases/latest"><b>Download for Android</b></a><br>
+<sub>Early version, free to try. Android 8 or newer.</sub></p>
+
 ![Finora's home screen in light and dark, and an expense filled in from a bKash SMS](docs/images/hero.jpg)
 
 <p align="center"><sub>Real screens from the app. All names and amounts in these pictures are made up.</sub></p>
@@ -20,7 +23,7 @@ A money tracker for young Bangladesh. It opens on one number: what you can spend
 | **Runs on** | Android, iPhone and computers |
 | **Works offline** | Yes |
 | **Account needed** | No |
-| **Stage** | Version 1.0.0 is built. It has not launched and has no users yet. |
+| **Stage** | Version 1.0.0 is out as an early Android download. There has been no public launch yet. |
 
 ## The problem
 
@@ -156,7 +159,7 @@ Please check copy against this list before it goes out.
 
 | Device | How | Ready? |
 |---|---|---|
-| **Android** | Install the app file (APK) directly | Built. Needs Android 8 or newer. |
+| **Android** | [Download the app file (APK)](https://github.com/saadferozee/finora/releases/latest), open it and tap **Install** | Yes. Needs Android 8 or newer. |
 | **iPhone** | Open the website in Safari, then **Add to Home Screen** | Once the website is online |
 | **Computer** | Open the website | Once the website is online |
 
