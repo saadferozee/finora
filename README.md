@@ -17,7 +17,7 @@ Android, iPhone and computer. পুরো অ্যাপ বাংলাতে
 ## You know this month
 
 **Day 1:** dinner's on me.<br>
-**Day 25:** *bhai, ৳200 hobe?*
+**Day 25:** *bhai, 200 taka hobe?*
 
 Somewhere in between, it went to cha, rickshaw, recharge and "just one" plate of fuchka. Some was cash, some bKash, some Nagad, some in the bank. Good luck finding it.
 
