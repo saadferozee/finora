@@ -1,0 +1,111 @@
+/**
+ * Scrolls every screen on several phone and computer sizes. Fails if anything slides under the
+ * nav, leaves the panel, or is too small to tap. Shortened text is only noted.
+ */
+const { launch, open, seed, SAFARI } = require('./lib.cjs')
+const SERIOUS = /under nav|past panel|small target|too wide/
+let failed = 0
+const run = async (b, w, h, lang) => {
+  const p = await open(b, { w, h, touch: w < 860, sharp: 1, data: seed({ lang }) })
+  const bad = new Set()
+  let checks = 0
+  for (const tab of [1, 2, 4, 5]) {
+    await p.click(`.nav > .nav-b:nth-child(${tab})`)
+    await p.waitForTimeout(700)
+    const r = await p.evaluate(async () => {
+      const s = document.querySelector('.scroller'),
+        out = []
+      let n = 0
+      const nav = document.querySelector('.nav').getBoundingClientRect(),
+        panel = document.querySelector('.panel').getBoundingClientRect()
+      const px = nav.left - 8,
+        py = nav.top - 10
+      const max = s.scrollHeight - s.clientHeight
+      for (let y = 0; y <= max; y += 23) {
+        s.scrollTop = y
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        for (const el of document.querySelectorAll('[data-flow] > *')) {
+          const q = el.getBoundingClientRect()
+          if (q.bottom < panel.top || q.top > panel.bottom) continue
+          n++
+          if (q.right > px + 0.5 && q.bottom > py + 0.5)
+            out.push(`under nav: ${el.className} y=${y} right=${q.right | 0} bottom=${q.bottom | 0}`)
+          if (q.right > panel.right - 8) out.push('past panel: ' + el.className)
+        }
+      }
+      s.scrollTop = 0
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      for (const el of document.querySelectorAll(
+        '.content b, .content small, .content h1, .content h2, .content span, .content p, .content button',
+      ))
+        if (
+          el.scrollWidth > el.clientWidth + 1 &&
+          el.clientWidth &&
+          getComputedStyle(el).display !== 'inline' &&
+          !el.closest('[aria-hidden]')
+        )
+          out.push(`cut text: "${el.textContent.slice(0, 24)}" ${el.scrollWidth}>${el.clientWidth}`)
+      const tm = document.querySelector('.g-mid .big')
+      if (tm) {
+        const t = tm.getBoundingClientRect(),
+          g = document.querySelector('.gauge').getBoundingClientRect()
+        if (t.width > g.width * 0.72) out.push('gauge number too wide ' + (t.width / g.width).toFixed(2))
+      }
+      for (const el of document.querySelectorAll('.shell button')) {
+        const q = el.getBoundingClientRect()
+        if (q.width && (q.height < 34 || q.width < 34)) out.push(`small target: ${el.className} ${q.width | 0}x${q.height | 0}`)
+      }
+      return { out, n }
+    })
+    checks += r.n
+    r.out.forEach((x) => bad.add(`tab${tab} ${x}`))
+  }
+  await p.click('.nav-add')
+  await p.waitForTimeout(650)
+  await p.waitForFunction(() => !document.querySelector('.lifted'), null, { timeout: 3000 }).catch(() => {})
+  const over = await p.evaluate(() => {
+    const d = document.querySelector('dialog')
+    const o = []
+    if (d.querySelector('.lifted')) o.push('small target: animation left something behind')
+    if (d.scrollHeight > d.clientHeight + 1) o.push(`add sheet scrolls by ${d.scrollHeight - d.clientHeight}`)
+    for (const el of d.querySelectorAll('.cat-b, .chip, .hint'))
+      if (el.scrollWidth > el.clientWidth + 1) o.push('cut in add: ' + el.textContent)
+    return o
+  })
+  over.forEach((x) => bad.add(x))
+  const all = [...bad],
+    serious = [...all.filter((x) => SERIOUS.test(x)), ...p.errs]
+  failed += serious.length
+  console.log(`${serious.length ? 'FAIL' : 'ok  '} ${w}x${h} ${lang}: ${checks} positions checked`)
+  serious.slice(0, 12).forEach((x) => console.log('     ' + x))
+  all
+    .filter((x) => !SERIOUS.test(x))
+    .slice(0, 12)
+    .forEach((x) => console.log('     note: ' + x))
+  if (!checks) {
+    failed++
+    console.log('     nothing was checked')
+  }
+  await p.context().close()
+}
+;(async () => {
+  const b = await launch()
+  const phones = [
+    [320, 568, 'bn'],
+    [360, 740, 'bn'],
+    [360, 640, 'en'],
+    [375, 667, 'bn'],
+    [390, 844, 'en'],
+    [430, 932, 'bn'],
+    [860, 600, 'bn'],
+    [1440, 900, 'en'],
+  ]
+  const q = SAFARI ? phones.slice(3) : phones
+  await Promise.all(
+    [0, 1, 2, 3, 4].map(async () => {
+      while (q.length) await run(b, ...q.shift())
+    }),
+  )
+  await b.close()
+  process.exit(failed ? 1 : 0)
+})()
