@@ -1,12 +1,11 @@
 <!doctype html>
-<!-- بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ -->
-<html lang="en">
+<html lang="en" class="held">
   <head>
     <meta charset="utf-8" />
     <title>Finora</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="description" content="Know what you can spend today. A simple money tracker for cash, bKash, Nagad and bank." />
-    <meta name="theme-color" content="#f3f5fa" />
+    <meta name="theme-color" content="#f4f5fa" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Finora" />
@@ -15,9 +14,29 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <!-- The logo screen. It is on the screen before the app has loaded, and src/lib/launch.ts opens the app out of it. -->
+    <script src="/first.js"></script>
+    <style>
+      .mark { --a: #505053; --b: #2c2c2f; --c: #fbf6e6; --d: #e2d8bb; --e: #c9bc96; }
+      :root[data-launch='dark'] #launch, :root[data-theme='dark'] #root .mark { --a: #fff4dd; --b: #ecd9b6; --c: #fff0dd; --d: #ffd9b8; --e: #ffb48c; }
+      #launch { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow: hidden; background: var(--strip-now, #f4f5fa); pointer-events: none; }
+      #launch > svg { translate: 0 var(--launch-y, 0px); }
+      /* On a tablet the app is a card of this size. See .shell in app.css. */
+      @media (min-width: 520px) and (max-width: 859.98px) and (min-height: 560px) { #launch { width: 402px; height: min(874px, 100dvh - 32px); margin: auto; border-radius: 44px; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="launch" class="mark" aria-hidden="true">
+      <svg viewBox="0 0 288 288" width="96" height="96">
+        <defs>
+          <linearGradient id="l-page" x2=".7" y2="1"><stop style="stop-color: var(--a)" /><stop offset="1" style="stop-color: var(--b)" /></linearGradient>
+          <linearGradient id="l-coin" x2="1" y2="1"><stop style="stop-color: var(--c)" /><stop offset=".55" style="stop-color: var(--d)" /><stop offset="1" style="stop-color: var(--e)" /></linearGradient>
+        </defs>
+        <path fill="url(#l-page)" d="M64 0H224A64 64 0 0 1 288 64V84A48 48 0 0 1 240 132H212A64 64 0 0 0 148 196V240A48 48 0 0 1 100 288H64A64 64 0 0 1 0 224V64A64 64 0 0 1 64 0Z" />
+        <circle fill="url(#l-coin)" cx="228" cy="228" r="60" />
+      </svg>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

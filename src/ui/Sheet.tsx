@@ -8,7 +8,7 @@ import { t } from '../lib/i18n.ts'
 /** `under`: another sheet is opening on top of this one. */
 export const SheetContext = createContext<{ from?: Origin; under: boolean }>({ under: false })
 
-/** Bottom sheet (a centred card on a computer) on a native dialog: focus stays inside, Esc and back close it. */
+/** A pop-up card with space all round it, on a native dialog. Tapping outside, Esc and back close it, and focus stays inside. */
 export const Sheet = ({ title, head, children, closing }: { title: string; head?: ReactNode; children: ReactNode; closing: boolean }) => {
   const { settings: { lang } } = useData()
   const ref = useRef<HTMLDialogElement>(null)
@@ -28,7 +28,26 @@ export const Sheet = ({ title, head, children, closing }: { title: string; head?
       if (home) home.style.opacity = ''
     }
   }, [])
-  useLayoutEffect(() => { if (closing) shrink(ref.current!, inner.current!, from) }, [closing])
+  useLayoutEffect(() => {
+    if (!closing) return
+    const d = ref.current!, y = d.scrollTop
+    // Let go of the page at once: it can be used again while this is still shrinking.
+    d.close()
+    d.setAttribute('open', '')
+    d.scrollTop = y
+    shrink(d, inner.current!, from)
+  }, [closing])
+  // When its content gets taller, the card opens up to the new size instead of jumping.
+  const tall = useRef(0)
+  useLayoutEffect(() => {
+    const d = ref.current!, was = tall.current
+    tall.current = d.offsetHeight
+    const more = (tall.current - was) / 2
+    if (was && more > 6 && !closing && !calm() && !d.getAnimations().length) {
+      const round = getComputedStyle(d).borderTopLeftRadius
+      d.animate({ clipPath: [`inset(${more}px 0px ${more}px 0px round ${round})`, `inset(-60px -60px -60px -60px round ${round})`] }, { duration: 400, easing: EASE })
+    }
+  })
 
   const down = (e: PointerEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest('button')) return
@@ -52,7 +71,7 @@ export const Sheet = ({ title, head, children, closing }: { title: string; head?
     if (dy > 90 || (dy > 16 && speed > 0.5)) return closeSheet()
     const d = ref.current!
     d.style.translate = ''
-    if (dy && !calm()) d.animate({ translate: [`0 ${dy}px`, '0 0'] }, { duration: 320, easing: EASE })
+    if (dy && !calm()) d.animate({ translate: [`0 ${dy}px`, '0 0'] }, { duration: 400, easing: EASE })
   }
   return (
     <dialog ref={ref} tabIndex={-1} aria-label={title} className="sheet" inert={closing || under}

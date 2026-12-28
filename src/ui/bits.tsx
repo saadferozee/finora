@@ -1,6 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  Banknote, BadgePercent, BookOpen, Briefcase, Bus, Coffee, Ellipsis, Gift, GraduationCap, HeartHandshake, House, Landmark, Laptop,
+  BadgePercent, BookOpen, Briefcase, Bus, Coffee, Ellipsis, Gift, GraduationCap, HeartHandshake, House, Landmark, Laptop,
   PiggyBank, Pill, PartyPopper, Plane, ReceiptText, ShoppingBag, ShoppingBasket, Smartphone, Utensils, type LucideIcon,
 } from 'lucide-react'
 import type { Bill, Category, ExpenseCategory, IncomeCategory, Lang, Poisha, Txn, Wallet, WalletKind } from '../lib/types.ts'
@@ -10,6 +10,8 @@ import { THIN, money } from '../lib/money.ts'
 import { useData } from '../lib/store.ts'
 import { openSheet } from '../lib/ui.ts'
 import { personKey } from '../lib/plan.ts'
+import { bankOf } from '../lib/banks.ts'
+import { logoOf, type Marked } from './logos.ts'
 
 export const EXPENSES: ExpenseCategory[] = ['food', 'snacks', 'ride', 'bazar', 'recharge', 'shopping', 'hangout', 'bills', 'health', 'study', 'family', 'other']
 export const INCOMES: IncomeCategory[] = ['salary', 'pocket', 'tuition', 'freelance', 'remittance', 'gift', 'cashback', 'otherIn']
@@ -24,15 +26,20 @@ export const CatIcon = ({ c, size = 19 }: { c: Category; size?: number }) => {
   return <I size={size} strokeWidth={1.8} aria-hidden="true" />
 }
 
-const LETTER: Partial<Record<WalletKind, string>> = { bkash: 'b', nagad: 'N', rocket: 'R', upay: 'U' }
-export const WalletMark = ({ kind, size = 19 }: { kind: WalletKind; size?: number }) => {
-  if (LETTER[kind]) return <b className="letter" style={{ fontSize: size }} aria-hidden="true">{LETTER[kind]}</b>
-  const I = kind === 'cash' ? Banknote : kind === 'bank' ? Landmark : PiggyBank
+/** The company's own logo, or a small taka note for cash. A bank we have no logo for shows its first letter. */
+export const WalletMark = ({ w, size = 19 }: { w: Marked; size?: number }) => {
+  const { kind } = w, logo = logoOf(w)
+  if (logo) return <img className="logo" src={logo} style={{ '--w': `${Math.round(size * 1.75)}px` } as CSSProperties} alt="" decoding="sync" draggable={false} />
+  if (kind === 'bank' && w.name?.trim()) return <Initial name={w.name} size={size} />
+  const I = kind === 'bank' ? Landmark : PiggyBank
   return <I size={size} strokeWidth={1.8} aria-hidden="true" />
 }
 
-/** The gold contacts and tap-to-pay waves of a real card. Cash and savings have none. */
-export const CardChip = ({ kind }: { kind: WalletKind }) => kind === 'cash' || kind === 'savings' ? null : (
+/** Cash is paper, so a loose stack of taka notes takes the card's place. */
+const Notes = () => <span className="notes" aria-hidden="true"><i /><i /><i><b>৳</b></i></span>
+
+/** The gold contacts and tap-to-pay waves of a real card. Savings has none, and cash is notes. */
+export const CardChip = ({ kind }: { kind: WalletKind }) => kind === 'cash' ? <Notes /> : kind === 'savings' ? null : (
   <svg className="card-chip" viewBox="0 0 60 28" aria-hidden="true">
     <rect x=".5" y=".5" width="35" height="27" rx="5" fill="#d9b96c" stroke="#8d6f2f" />
     <path d="M1 1h34L1 27z" fill="#fff" opacity=".28" />
@@ -41,7 +48,7 @@ export const CardChip = ({ kind }: { kind: WalletKind }) => kind === 'cash' || k
   </svg>
 )
 
-export const walletName = (w: Pick<Wallet, 'kind' | 'name'> | undefined, lang: Lang) => (w ? w.name || WALLET[w.kind][lang] : t(lang, 'gone'))
+export const walletName = (w: Pick<Wallet, 'kind' | 'name' | 'bank'> | undefined, lang: Lang) => (w ? w.name || bankOf(w)?.name[lang] || WALLET[w.kind][lang] : t(lang, 'gone'))
 export const billName = (b: Pick<Bill, 'kind' | 'name'>, lang: Lang) => (b.kind === 'custom' ? b.name : BILL[b.kind][lang])
 
 export const dayName = (ms: number, now: number, lang: Lang) => {
@@ -98,7 +105,7 @@ export const TxnRow = ({ x, walletId }: { x: Txn; walletId?: string }) => {
       <span className="disc">
         {x.type === 'expense' || x.type === 'income' ? <CatIcon c={x.category} />
           : x.type === 'dhar' ? <Initial name={x.person} />
-          : <WalletMark kind={wallets.find((w) => w.id === x.toWalletId)?.kind ?? 'cash'} />}
+          : <WalletMark w={wallets.find((w) => w.id === x.toWalletId) ?? { kind: 'cash' }} />}
       </span>
       <span className="row-t"><b>{title}</b><small>{sub}</small></span>
       <span className={`row-a ${plus ? 'plus' : ''}`}>{plus && `+${THIN}`}{m(x.amount)}</span>
@@ -106,7 +113,7 @@ export const TxnRow = ({ x, walletId }: { x: Txn; walletId?: string }) => {
   )
 }
 
-export const Initial = ({ name }: { name: string }) => <b className="letter" style={{ fontSize: 17 }} aria-hidden="true">{[...name.trim()][0]?.toLocaleUpperCase() ?? '?'}</b>
+export const Initial = ({ name, size = 17 }: { name: string; size?: number }) => <b className="letter" style={{ fontSize: size }} aria-hidden="true">{[...name.trim()][0]?.toLocaleUpperCase() ?? '?'}</b>
 
 export const Switch = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) => (
   <button role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => set(!on)}><i /></button>

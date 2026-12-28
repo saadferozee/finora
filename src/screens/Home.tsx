@@ -2,7 +2,6 @@ import { Eye, EyeOff, Settings2, X } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { saveTxn, deleteTxn, newId, setSettings, useData, useNow } from '../lib/store.ts'
 import { billStatuses, planOf, salaryDue, type BillStatus } from '../lib/plan.ts'
-import { quickTaps } from '../lib/quick.ts'
 import { dayKey, startOfDay, startOfMonth } from '../lib/dates.ts'
 import { CATEGORY, digits, fmtDate, t } from '../lib/i18n.ts'
 import { buzz, go, openSheet, toast, useWide } from '../lib/ui.ts'
@@ -11,6 +10,8 @@ import type { ExpenseCategory, Lang, Txn, Wallet } from '../lib/types.ts'
 import { CardChip, CatIcon, TxnRow, WalletMark, billName, onDay, useMoney, walletName } from '../ui/bits.tsx'
 import { Flow } from '../ui/Frame.tsx'
 import { Gauge } from '../ui/Gauge.tsx'
+import { Slides } from '../ui/Slides.tsx'
+import { FlowSlide, WeekSlide } from './HomeSlides.tsx'
 import { DayChart } from './Month.tsx'
 
 export const Home = () => {
@@ -28,8 +29,7 @@ export const Home = () => {
   const todays = txns.filter((x) => x.at >= startOfDay(now) && x.at <= now)
   const big = m(Math.abs(plan.left))
 
-  return (
-    <>
+  const head = (
       <Flow className="head">
         <div>
           <h1>{t(lang, 'home')}</h1>
@@ -40,28 +40,45 @@ export const Home = () => {
         </button>
         <button className="round" aria-label={t(lang, 'settings')} onClick={() => openSheet({ k: 'settings' })}><Settings2 size={19} strokeWidth={1.8} /></button>
       </Flow>
-
-      <div className="col">
+  )
+  const hero = (
       <Flow className="hero">
         <Fan wallets={wallets} />
-        <button className="glass hero-glass" onClick={() => openSheet({ k: 'why' })}>
-          <span className="hero-top">
-            <b>{t(lang, over ? 'overToday' : 'leftToday')}</b>
-            {!empty && <span className={`tag ${over ? 'bad' : ''}`}>{t(lang, state)}</span>}
-          </span>
-          <Gauge value={share} label={`${t(lang, over ? 'overToday' : 'leftToday')}: ${big}`}>
-            <strong className={`big ${over ? 'bad' : ''}`} style={{ '--n': big.length } as CSSProperties}>{big}</strong>
-            <span>{t(lang, 'spentToday', { x: m(plan.spentToday) })}</span>
-          </Gauge>
-          <span className="hero-foot">
-            {empty ? t(lang, 'noMoneyYet') : over ? t(lang, 'overCalm', { x: m(plan.tomorrow) })
-              : <>{t(lang, 'perDay', { x: m(plan.allowance) })}<i />{plan.daysLeft === 1 ? t(lang, 'nextPay1') : t(lang, 'nextPay', { n: digits(plan.daysLeft, lang) })}</>}
-          </span>
-        </button>
+        <section className="glass hero-glass" data-card>
+          {/* The day in the middle, the days before it to the left, the whole month to the right. */}
+          <Slides start={1} items={[
+            { name: t(lang, 'week'), tap: () => go('month'), body: <WeekSlide now={now} /> },
+            { name: t(lang, over ? 'overToday' : 'leftToday'), tap: () => openSheet({ k: 'why' }), body: (
+              <>
+                <span className="hero-top">
+                  <b>{t(lang, over ? 'overToday' : 'leftToday')}</b>
+                  {!empty && <span className={`tag ${over ? 'bad' : ''}`}>{t(lang, state)}</span>}
+                </span>
+                <Gauge value={share} label={`${t(lang, over ? 'overToday' : 'leftToday')}: ${big}`}>
+                  <strong className={`big ${over ? 'bad' : ''}`} style={{ '--n': big.length } as CSSProperties}>{big}</strong>
+                  <span>{t(lang, 'spentToday', { x: m(plan.spentToday) })}</span>
+                </Gauge>
+                <span className="hero-foot">
+                  {empty ? t(lang, 'noMoneyYet') : over ? t(lang, 'overCalm', { x: m(plan.tomorrow) })
+                    : <>{t(lang, 'perDay', { x: m(plan.allowance) })}<i />{plan.daysLeft === 1 ? t(lang, 'nextPay1') : t(lang, 'nextPay', { n: digits(plan.daysLeft, lang) })}</>}
+                </span>
+              </>
+            ) },
+            { name: t(lang, 'flow'), tap: () => go('month'), body: <FlowSlide now={now} /> },
+          ]} />
+        </section>
       </Flow>
+  )
 
+  return (
+    <>
+      {/* On a phone these stay in place while the rest scrolls. */}
+      {wide ? head : <div className="pin">{head}{hero}</div>}
+
+      <div className="col">
+      {wide && hero}
       <Nudge now={now} bills={billStatuses(data, plan.cycle, now)} />
-      <Quick now={now} />
+      <SpentOn />
       </div>
 
       <div className="col">
@@ -81,7 +98,7 @@ export const Home = () => {
 }
 
 /** Up to five wallets tucked behind the glass, first one in the middle. */
-export const FanCards = ({ items, lang }: { items: Pick<Wallet, 'kind' | 'name'>[]; lang: Lang }) => (
+export const FanCards = ({ items, lang }: { items: Pick<Wallet, 'kind' | 'name' | 'bank'>[]; lang: Lang }) => (
   <>
     {items.slice(0, 5).map((w, i, all) => {
       const off = (i % 2 ? -1 : 1) * Math.ceil(i / 2) + (all.length % 2 ? 0 : 0.5)
@@ -89,7 +106,7 @@ export const FanCards = ({ items, lang }: { items: Pick<Wallet, 'kind' | 'name'>
       return (
         <span key={i} className={`fan-card pearl k-${w.kind} ${off >= 1 ? 'r' : off <= -1 ? 'l' : ''}`} style={{ '--o': off, '--d': depth, zIndex: 9 - 2 * depth - (off > 0 ? 1 : 0) } as CSSProperties}>
           <em>{walletName(w, lang)}</em>
-          <WalletMark kind={w.kind} size={13} />
+          <WalletMark w={w} size={13} />
           <CardChip kind={w.kind} />
         </span>
       )
@@ -183,37 +200,19 @@ const Nudge = ({ now, bills }: { now: number; bills: BillStatus[] }) => {
   return null
 }
 
-const STARTERS: ExpenseCategory[] = ['ride', 'food', 'snacks', 'recharge']
+const EVERYDAY: ExpenseCategory[] = ['ride', 'food', 'snacks', 'recharge']
 
-/** Habits become one-tap buttons. Until there are any, shortcuts into Add. */
-const Quick = ({ now }: { now: number }) => {
-  const { txns, wallets, settings: { lang } } = useData()
-  const m = useMoney()
-  const taps = quickTaps(txns, new Set(wallets.map((w) => w.id)), now)
-  const fill = STARTERS.filter((c) => !taps.some((q) => q.category === c)).slice(0, 4 - taps.length)
+/** Four everyday things, always in the same place. Each opens Add with that already chosen. */
+const SpentOn = () => {
+  const { wallets, settings: { lang } } = useData()
   if (!wallets.length) return null
   return (
     <>
-      <Flow className="sec"><h2>{t(lang, taps.length ? 'oneTap' : 'oneTapNew')}</h2>{taps.length > 0 && <small>{t(lang, 'oneTapSub')}</small>}</Flow>
-      <Flow className="quick">
-        {taps.map((q) => {
-          const name = q.note || CATEGORY[q.category][lang]
-          return (
-            <button key={`${q.category}${q.amount}${q.note}`} className="tap" onClick={() => {
-              const id = newId()
-              buzz(14)
-              saveTxn({ id, type: 'expense', category: q.category, amount: q.amount, walletId: q.walletId, at: Date.now(), ...(q.note ? { note: q.note } : {}) })
-              toast({ text: t(lang, 'saved', { x: `${name} ${m(q.amount)}` }), undo: () => deleteTxn(id) })
-            }}>
-              <span className="disc"><CatIcon c={q.category} /></span>
-              <span className="row-t"><b>{m(q.amount)}</b><small>{name}</small></span>
-            </button>
-          )
-        })}
-        {fill.map((c) => (
-          <button key={c} className="tap plain-tap" onClick={() => openSheet({ k: 'add', category: c })}>
-            <span className="disc"><CatIcon c={c} /></span>
-            <span className="row-t"><b>{CATEGORY[c][lang]}</b></span>
+      <Flow className="sec"><h2>{t(lang, 'spentOn')}</h2></Flow>
+      <Flow className="spent-on">
+        {EVERYDAY.map((c) => (
+          <button key={c} className="tap" onClick={() => openSheet({ k: 'add', category: c })}>
+            <span className="disc"><CatIcon c={c} /></span><b>{CATEGORY[c][lang]}</b>
           </button>
         ))}
       </Flow>

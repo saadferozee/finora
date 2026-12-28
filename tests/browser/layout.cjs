@@ -11,7 +11,7 @@ const run = async (b, w, h, lang) => {
   let checks = 0
   for (const tab of [1, 2, 4, 5]) {
     await p.click(`.nav > .nav-b:nth-child(${tab})`)
-    await p.waitForTimeout(700)
+    await p.waitForTimeout(900)
     const r = await p.evaluate(async () => {
       const s = document.querySelector('.scroller'),
         out = []
@@ -42,7 +42,8 @@ const run = async (b, w, h, lang) => {
           el.scrollWidth > el.clientWidth + 1 &&
           el.clientWidth &&
           getComputedStyle(el).display !== 'inline' &&
-          !el.closest('[aria-hidden]')
+          !el.closest('[aria-hidden]') &&
+          !el.querySelector('.notes') // the tilted paper sticks out; the text inside is checked by itself
         )
           out.push(`cut text: "${el.textContent.slice(0, 24)}" ${el.scrollWidth}>${el.clientWidth}`)
       const tm = document.querySelector('.g-mid .big')
@@ -51,7 +52,7 @@ const run = async (b, w, h, lang) => {
           g = document.querySelector('.gauge').getBoundingClientRect()
         if (t.width > g.width * 0.72) out.push('gauge number too wide ' + (t.width / g.width).toFixed(2))
       }
-      for (const el of document.querySelectorAll('.shell button')) {
+      for (const el of document.querySelectorAll('.shell button, dialog button')) {
         const q = el.getBoundingClientRect()
         if (q.width && (q.height < 34 || q.width < 34)) out.push(`small target: ${el.className} ${q.width | 0}x${q.height | 0}`)
       }
@@ -61,13 +62,15 @@ const run = async (b, w, h, lang) => {
     r.out.forEach((x) => bad.add(`tab${tab} ${x}`))
   }
   await p.click('.nav-add')
-  await p.waitForTimeout(650)
+  await p.waitForTimeout(900)
   await p.waitForFunction(() => !document.querySelector('.lifted'), null, { timeout: 3000 }).catch(() => {})
   const over = await p.evaluate(() => {
     const d = document.querySelector('dialog')
     const o = []
     if (d.querySelector('.lifted')) o.push('small target: animation left something behind')
     if (d.scrollHeight > d.clientHeight + 1) o.push(`add sheet scrolls by ${d.scrollHeight - d.clientHeight}`)
+    const q = d.getBoundingClientRect()
+    if (q.left < 13 || innerWidth - q.right < 13 || q.top < 13 || innerHeight - q.bottom < 13) o.push('past panel: the add card touches an edge')
     for (const el of d.querySelectorAll('.cat-b, .chip, .hint'))
       if (el.scrollWidth > el.clientWidth + 1) o.push('cut in add: ' + el.textContent)
     return o

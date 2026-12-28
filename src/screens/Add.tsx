@@ -9,8 +9,9 @@ import { native } from '../lib/native.ts'
 import { parseSms, type SmsResult } from '../lib/sms.ts'
 import { dayKey } from '../lib/dates.ts'
 import { buzz, closeSheet, openSheet, toast, type SheetView } from '../lib/ui.ts'
-import { CatIcon, EXPENSES, INCOMES, WalletMark, billName, dayName, txnTitle, walletName } from '../ui/bits.tsx'
+import { CatIcon, EXPENSES, INCOMES, billName, dayName, txnTitle, walletName } from '../ui/bits.tsx'
 import { Seg } from '../ui/Seg.tsx'
+import { WalletPick } from '../ui/WalletPick.tsx'
 import { Keypad } from '../ui/Keypad.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 
@@ -107,8 +108,9 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
     setFee(r.fee ? amountText(r.fee) : '')
     setCat(r.category)
     setAt(r.at)
+    // The Note button shows it, so the card stays short enough to see Save.
     setNote(r.party && !/^[\d*]+$/.test(r.party) ? r.party : '')
-    setNoteOpen(!!r.party && !/^[\d*]+$/.test(r.party))
+    setNoteOpen(false)
     if (r.type === 'transfer') {
       let cash = getData().wallets.find((x) => x.kind === 'cash')
       if (!cash) { cash = makeWallet('cash', 0); fresh.push(cash) }
@@ -150,6 +152,8 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
   }
 
   const now = Date.now()
+  // After a few entries nobody needs telling, and the card can be smaller.
+  const newHere = getData().txns.length < 8
   const canSave = value > 0 && !!walletId && (!moving || (!!toId && toId !== walletId))
   const hint = mode === 'income' ? (value ? 'tapFrom' : 'tapFirstIn') : value ? 'tapToSave' : 'tapFirst'
 
@@ -170,7 +174,7 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
             setAt(Math.min(new Date(y, mo - 1, d, c.getHours(), c.getMinutes()).getTime(), Date.now()))
           }} />
         </label>
-        <button className="chip" aria-pressed={noteOpen} onClick={() => setNoteOpen(!noteOpen)}><PenLine size={15} aria-hidden="true" />{t(lang, 'note')}</button>
+        <button className="chip" aria-pressed={noteOpen} aria-label={note ? `${t(lang, 'note')}: ${note}` : undefined} onClick={() => setNoteOpen(!noteOpen)}><PenLine size={15} aria-hidden="true" /><span>{(!noteOpen && note.trim()) || t(lang, 'note')}</span></button>
         {(moving || charge > 0) && (
           <button className="chip" aria-pressed={onFee} onClick={() => setOnFee(!onFee)}>{t(lang, 'charge')} ৳{THIN}{lang === 'bn' ? toBnDigits(fee || '0') : fee || '0'}</button>
         )}
@@ -186,7 +190,7 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
           : <WalletPick label={t(lang, 'to')} wallets={wallets} value={toId} set={(id) => { if (id === walletId) setWalletId(toId); setToId(id) }} />
         : (
           <>
-            {!e && !msg && <p className="hint">{t(lang, bill ? 'billWallet' : hint, { x: bill ? billName(bill, lang) : '' })}</p>}
+            {!e && !msg && (bill || newHere) && <p className="hint">{t(lang, bill ? 'billWallet' : hint, { x: bill ? billName(bill, lang) : '' })}</p>}
             <div className={`cats ${value && !e ? 'ready' : ''}`}>
               {list.map((c) => (
                 <button key={c} className="cat-b" aria-pressed={catOk === c} onClick={() => pickCat(c)}>
@@ -198,21 +202,5 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
         )}
       <Keypad lang={lang} value={onFee ? fee : amount} onChange={onFee ? setFee : setAmount} canDone={canSave} onDone={() => save()} doneLabel={t(lang, 'save')} />
     </Sheet>
-  )
-}
-
-export const WalletPick = ({ label, wallets, value, set }: { label: string; wallets: Wallet[]; value: string; set: (id: string) => void }) => {
-  const { settings: { lang } } = useData()
-  return (
-    <div className="w-pick" role="group" aria-label={label}>
-      <small>{label}</small>
-      <div className="w-scroll">
-        {wallets.map((w) => (
-          <button key={w.id} className={`w-chip pearl k-${w.kind}`} aria-pressed={value === w.id} onClick={() => { buzz(); set(w.id) }}>
-            <WalletMark kind={w.kind} size={15} />{walletName(w, lang)}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }

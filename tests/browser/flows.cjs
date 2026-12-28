@@ -9,6 +9,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'finora-test-'))
 const GOOD = path.join(TMP, 'backup.json')
 const DAMAGED = path.join(TMP, 'damaged.json')
 const T = (n) => Math.round(n * 100)
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
 const db = (p) =>
   p.evaluate(
     () =>
@@ -40,7 +41,18 @@ const keys = async (p, t) => {
   for (const c of t) await p.click(`.key:text-is("${c}")`)
 }
 const nav = (p, n) => p.click(`.nav > .nav-b:nth-child(${n})`)
-const wait = (p, ms = 350) => p.waitForTimeout(ms)
+/** Opening takes 0.7s and closing 0.56s. Very short waits are there to interrupt them, so they stay as written. */
+const wait = (p, ms = 350) => p.waitForTimeout(ms <= 100 ? ms : ms + 250)
+/** Stops the opening the moment it begins. `__to(ms)` then moves everything in it to that time. */
+const freeze = (p) =>
+  p.addInitScript(() => {
+    new MutationObserver(() => {
+      const c = document.documentElement?.classList
+      if (window.__to || !c?.contains('landing') || c.contains('held')) return
+      window.__to = (t) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t })
+      window.__to(0)
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] })
+  })
 const tests = {
   async 'type, tap category, saved, survives reload, undo'(b) {
     const p = await open(b, { data: seed() })
@@ -69,13 +81,20 @@ const tests = {
     assert.match(await p.textContent('.content'), /Study/)
     return p
   },
-  async 'one tap logs and undoes'(b) {
+  async 'what did you spend on: opens Add with that chosen, saves, undoes'(b) {
     const p = await open(b, { data: seed() })
     const a = await db(p)
-    await p.click('.tap >> nth=0')
+    assert.deepEqual(await p.locator('.tap').allInnerTexts(), ['Transport', 'Food', 'Cha-nasta', 'Recharge'])
+    await p.click('.tap >> nth=1')
+    await wait(p, 700)
+    assert.equal((await db(p)).txns.length, a.txns.length, 'opening it must not log anything')
+    assert.match(await p.textContent('.cat-b[aria-pressed="true"]'), /Food/)
+    for (const k of ['8', '0']) await p.click(`.key:text-is("${k}")`)
+    await p.click('.key.go')
     await wait(p)
-    const d = await db(p)
+    const d = await db(p), x = d.txns.find((t) => !a.txns.some((o) => o.id === t.id))
     assert.equal(d.txns.length, a.txns.length + 1)
+    assert.deepEqual([x.category, x.amount], ['food', 8000])
     await p.click('.toast button')
     await wait(p)
     assert.equal((await db(p)).txns.length, a.txns.length)
@@ -92,6 +111,13 @@ const tests = {
     await wait(p)
     assert.match(await p.textContent('.say'), /Filled from bKash/)
     assert.equal(await p.getAttribute('.cat-b:has-text("Bazar")', 'aria-pressed'), 'true')
+    // The shop's name is on the Note button, and Save is in view without scrolling, on an iPhone 13 mini too.
+    assert.equal(await p.textContent('.chip:has-text("SHOPNO")'), 'SHOPNO')
+    for (const [width, height] of [[375, 762], [402, 812], [390, 844]]) {
+      await p.setViewportSize({ width, height })
+      await wait(p, 200)
+      assert.equal(await p.evaluate(() => { const d = document.querySelector('dialog'); return d.scrollHeight - d.clientHeight }), 0, `${width}x${height} scrolls`)
+    }
 
     await p.click('.key.go')
     await wait(p, 500)
@@ -163,7 +189,7 @@ const tests = {
     await wait(p)
     await p.click('text=Move money')
     await wait(p)
-    await p.click('.w-pick >> nth=0 >> .w-chip:has-text("bKash")')
+    await p.click('.w-pick >> nth=0 >> .w-dot[aria-label="bKash"]')
     await keys(p, '500')
     await p.click('.chip:has-text("Charge")')
     await keys(p, '9.25')
@@ -235,7 +261,7 @@ const tests = {
     await p.click('text=Paid it')
     await wait(p)
     assert.match(await p.textContent('.amt'), /900/)
-    await p.click('.w-chip:has-text("BRAC")')
+    await p.click('.w-dot[aria-label="BRAC Bank"]')
     await p.click('.key.go')
     await wait(p, 500)
     assert.equal(await p.locator('.ask').count(), 0)
@@ -261,7 +287,7 @@ const tests = {
     await p.click('text=Tap again')
     await wait(p, 600)
     assert.equal((await db(p)).txns.length, 0)
-    assert.ok(await p.isVisible('.bismillah'))
+    assert.ok(await p.isVisible('.brand .mark'))
     await p.click('button:text-is("English")')
     await wait(p)
     await p.click('text=Continue')
@@ -345,6 +371,143 @@ const tests = {
     await again.context().close()
     return p
   },
+  async 'home card: slides both ways by dots, mouse and keys; a drag is never a tap; sums match the Month page'(b) {
+    const p = await open(b, { touch: false, data: seed() })
+    const at = () => p.evaluate(() => { const s = document.querySelector('.slides'); return s.scrollLeft / s.clientWidth })
+    const is = async (n) => {
+      await p.waitForFunction((n) => { const s = document.querySelector('.slides'); return Math.abs(s.scrollLeft / s.clientWidth - n) < 0.01 && !s.style.scrollSnapType }, n)
+      assert.equal(await p.locator('.dots [aria-current="true"]').getAttribute('aria-label'), ['Last 7 days', 'Left for today', 'Money flow'][n])
+    }
+    await is(1)
+    const box = await p.locator('.hero-glass').boundingBox(), x = box.x + box.width / 2, y = box.y + 90
+    const drag = async (dx) => {
+      await p.mouse.move(x, y)
+      await p.mouse.down()
+      await p.mouse.move(x + dx / 2, y, { steps: 4 })
+      await p.mouse.move(x + dx, y, { steps: 4 })
+      await p.mouse.up()
+    }
+    await drag(-120)
+    await is(2)
+    await drag(120)
+    await is(1)
+    await drag(25)
+    await is(1)
+    assert.equal(await p.locator('dialog').count(), 0)
+    await p.click('.dots button:nth-child(1)')
+    await is(0)
+    await p.focus('.slide[tabindex="0"]')
+    await p.keyboard.press('ArrowRight')
+    await is(1)
+    await p.keyboard.press('ArrowRight')
+    await is(2)
+    const flow = await p.locator('.stream').innerText()
+    const n = (re, text) => Number(re.exec(text.replace(/[\s,]+/g, ' ').replace(/(\d) (?=\d)/g, '$1'))[1])
+    const spent = n(/Bills ৳ ?(\d+)/, flow) + n(/Spending ৳ ?(\d+)/, flow)
+    // Every kind of money that came in has a block of its own, and none of them share a place.
+    const blocks = await p.locator('.stream-in > span').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { name: e.lastChild.textContent, v: Number(e.firstChild.textContent.replace(/\D/g, '')), top: r.top, bottom: r.bottom } }))
+    assert.ok(blocks.length > 1, flow)
+    blocks.forEach((x, i) => assert.ok(!i || x.top > blocks[i - 1].bottom, x.name + ' touches the one above'))
+    const got = blocks.filter((x) => !['From before', 'Borrowed', 'From savings'].includes(x.name)).reduce((a, x) => a + x.v, 0)
+    const out = await p.locator('.stream-to b').evaluateAll((l) => l.reduce((a, e) => a + Number(e.textContent.replace(/\D/g, '')), 0))
+    assert.ok(Math.abs(blocks.reduce((a, x) => a + x.v, 0) - out) <= 4, flow)
+    // A tap still opens it, and the page grows out of the slide that was showing.
+    await p.click('.slide:nth-child(3)')
+    assert.ok((await p.locator('.still-page .slide:nth-child(3)').evaluate((e) => Math.abs(e.getBoundingClientRect().left - e.closest('.hero-glass').getBoundingClientRect().left))) < 4)
+    await wait(p, 900)
+    const month = await p.locator('.two').innerText()
+    assert.ok(Math.abs(spent - n(/Spent ৳ ?(\d+)/, month)) <= 1, flow + month)
+    assert.ok(Math.abs(got - n(/Got ৳ ?(\d+)/, month)) <= 1, flow + month)
+    await nav(p, 1)
+    await wait(p, 900)
+    assert.equal(await at(), 1)
+    return p
+  },
+  async 'Home: the card stays in place and fills the space down to the nav; the rest scrolls under it'(b) {
+    const d = seed()
+    for (let i = 0; i < 6; i++) d.txns.push({ id: 'more' + i, type: 'expense', category: 'food', amount: 5000 + i, walletId: 'cash', at: NOW - 1000 })
+    const p = await open(b, { data: d })
+    const look = (q = '.scroller .hero-glass') => p.evaluate((q) => {
+      const c = document.querySelector(q).getBoundingClientRect(), nav = document.querySelector('.nav').getBoundingClientRect()
+      return { top: c.top, bottom: c.bottom, right: c.right, nav: nav.top, y: document.querySelector('.scroller').scrollTop, row: document.querySelector('.scroller .tap').getBoundingClientRect().top }
+    }, q)
+    const a = await look()
+    assert.ok(a.right > (await p.locator('.nav').boundingBox()).x, 'the card is as wide as the page')
+    assert.ok(a.nav - a.bottom > 14 && a.nav - a.bottom < 32, 'space above the nav: ' + (a.nav - a.bottom))
+    await p.evaluate(() => { document.querySelector('.scroller').scrollTop = 90 })
+    await wait(p, 150)
+    const c = await look()
+    assert.ok(c.y > 40, 'there is something to scroll')
+    assert.ok(Math.abs(c.top - a.top) < 0.6 && Math.abs(c.bottom - a.bottom) < 0.6, 'the card moved')
+    assert.ok(Math.abs(a.row - c.row - c.y) < 0.6, 'the rest did not scroll')
+    assert.ok(await p.evaluate(({ x, y }) => !!document.elementFromPoint(x, y).closest('.pin'), { x: 60, y: c.bottom - 6 }), 'a row shows through the card')
+    // By keyboard, a row that was under the card comes out from under it.
+    await p.evaluate(() => { const s = document.querySelector('.scroller'); s.scrollTop = 1e4; document.querySelector('.scroller .tap').focus() })
+    await wait(p, 400)
+    const f = await look()
+    assert.ok(f.row >= f.bottom - 1, 'the focused button is under the card')
+    // Leaving a scrolled page: the picture of it left behind has the card in the same place.
+    await p.evaluate(() => { document.querySelector('.scroller').scrollTop = 90 })
+    await wait(p, 150)
+    const still = await p.evaluate(async () => {
+      document.querySelector('.nav > .nav-b:nth-child(2)').click()
+      await new Promise((r) => setTimeout(r))
+      const old = document.querySelector('.still-page')
+      for (const x of old.getAnimations()) { x.pause(); x.currentTime = 0 }
+      const top = old.querySelector('.hero-glass').getBoundingClientRect().top
+      for (const x of old.getAnimations()) x.play()
+      return top
+    })
+    assert.ok(Math.abs(still - a.top) < 1, 'the picture jumped by ' + (still - a.top))
+    await wait(p, 900)
+    // A very short phone has no room for that, so there the whole page scrolls.
+    const small = await open(b, { w: 320, h: 568, data: seed() })
+    const top = () => small.evaluate(() => document.querySelector('.hero-glass').getBoundingClientRect().top)
+    const before = await top()
+    await small.evaluate(() => { document.querySelector('.scroller').scrollTop = 90 })
+    await wait(small, 150)
+    assert.ok(before - (await top()) > 80)
+    p.errs.push(...small.errs)
+    await small.context().close()
+    return p
+  },
+  async 'curves: one inside another always shares its centre'(b) {
+    const errs = []
+    let p
+    for (const o of [{ w: 375, h: 762, screen: { width: 375, height: 812 } }, { w: 402, h: 812, screen: { width: 402, height: 874 } }, { w: 375, h: 667 }]) {
+      if (p) { errs.push(...p.errs); await p.context().close() }
+      p = await open(b, { ...o, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1', data: seed() })
+      const pairs = await p.evaluate(() => {
+        const at = (q) => {
+          const e = document.querySelector(q), r = e.getBoundingClientRect(), v = getComputedStyle(e).borderBottomRightRadius
+          return { l: r.left, t: r.top, r: r.right, b: r.bottom, round: Math.min(v.includes('%') ? 1e3 : parseFloat(v), r.width / 2, r.height / 2) }
+        }
+        const page = at('.panel'), card = at('.hero-glass'), nav = at('.nav'), but = at('.nav-b'), tap = at('.tap'), coin = at('.tap .disc'), row = at('.row'), mark = at('.row .disc')
+        const line = document.querySelector('.outline .line').getAttribute('d'), arcs = [...line.matchAll(/A([\d.]+)/g)].map((m) => Number(m[1]))
+        const turn = Number(/V([\d.]+)A/.exec(line)[1]) + page.t // the height of the centre of the turn above the nav
+        return [
+          ['every corner of the page is the same', Math.max(...arcs.filter((_, i) => i !== 2)) - Math.min(...arcs.filter((_, i) => i !== 2)), 0],
+          ['page and card, radius', arcs[1] + 0.7 - card.round, page.r - card.r],
+          ['page and card, centre', card.b - card.round, turn],
+          ['pocket and nav', arcs[2] - 0.7 - nav.round, innerWidth - nav.r],
+          ['nav and its button', nav.round - but.round, nav.r - but.r],
+          ['button and its icon', tap.round - coin.round, coin.l - tap.l],
+          ['button and its icon, above', coin.t - tap.t, coin.l - tap.l],
+          ['row and its icon', row.round - mark.round, mark.l - row.l],
+        ]
+      })
+      for (const [what, a, z] of pairs) assert.ok(Math.abs(a - z) < 0.6, `${o.w}x${o.h} ${what}: ${a} and ${z}`)
+      await nav(p, 3)
+      await wait(p, 700)
+      const [out, key, gap] = await p.evaluate(() => {
+        const d = document.querySelector('dialog'), k = document.querySelector('.keys .key:nth-child(10)'), a = d.getBoundingClientRect(), z = k.getBoundingClientRect()
+        return [parseFloat(getComputedStyle(d).borderBottomLeftRadius), parseFloat(getComputedStyle(k).borderBottomLeftRadius), z.left - a.left]
+      })
+      assert.ok(Math.abs(out - key - gap) < 0.6, `pop-up ${out}, key ${key}, space ${gap}`)
+    }
+    p.errs.push(...errs)
+    return p
+  },
   async 'a sheet opens out of what was tapped and goes back into it'(b) {
     const p = await open(b, { data: seed() })
     const first = await p.evaluate(async () => {
@@ -394,24 +557,230 @@ const tests = {
       await wait(p, 60)
     }
     for (const n of [2, 4, 5, 1, 2, 4]) await p.evaluate((n) => document.querySelectorAll('.nav > .nav-b')[n - 1].click(), n)
-    await wait(p, 900)
-    assert.equal(await p.locator('dialog, .still-page, .lifted').count(), 0)
+    // However busy the computer is, all of it must go away by itself.
+    await p.waitForFunction(() => !document.querySelector('dialog, .still-page, .lifted'), null, { timeout: 5000 })
     assert.equal(await p.evaluate(() => document.querySelector('.nav-add').style.opacity), '')
     assert.match(await p.textContent('.content'), /All your money/)
     return p
   },
-  async 'Bismillah: first opening of the day only, and it never blocks'(b) {
-    const p = await open(b, { data: seed() })
-    await p.evaluate(() => localStorage.setItem('openedOn', '2000-01-01'))
+  async 'starting: the logo opens into the page, lands exactly on it, and a tap always gets through'(b) {
+    const p = await open(b, { data: seed(), w: 375, h: 762 })
+    await freeze(p)
     await p.reload()
-    await p.waitForSelector('.opening .bismillah[aria-label]')
-    await p.click('.nav-add', { timeout: 1000 })
-    await wait(p, 600)
-    assert.ok(await p.isVisible('.keypad'))
-    await p.reload()
-    await p.waitForSelector('.nav')
-    assert.equal(await p.locator('.opening').count(), 0)
+    await p.waitForFunction(() => window.__to)
+    const look = (t) => p.evaluate(async (t) => {
+      window.__to(t)
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+      const box = (e) => { const r = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }
+      const svg = document.querySelector('#launch svg'), page = svg.querySelector('path:not([class])'), v = svg.viewBox.baseVal, [x, y, w] = box('.coin')
+      // Points all round the coin, in the drawing's own numbers.
+      const hits = Array.from({ length: 24 }, (_, i) => (i * Math.PI) / 12).filter((a) => page.isPointInFill(new DOMPoint(x + w / 2 + (w / 2) * Math.cos(a) + v.x, y + w / 2 + (w / 2) * Math.sin(a) + v.y))).length
+      return { page: box(page), coin: box('.coin'), nav: box('#launch .nav'), hits }
+    }, t)
+    const near = (a, b, why, by = 0.6) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) <= by, `${why}: ${a.map(Math.round)}, not ${b.map(Math.round)}`))
+    // From the 96px logo in the middle of the screen, where its picture was.
+    const first = await look(0), mid = [139.5, 333]
+    near(first.page, [...mid, 96, 96], 'the page starts as the logo')
+    near(first.coin, [mid[0] + 56, mid[1] + 56, 40, 40], 'the coin starts as the logo\'s')
+    let size = 0
+    for (const t of [120, 200, 260, 320, 400, 500, 600]) {
+      const s = await look(t)
+      assert.equal(s.hits, 0, `at ${t} ms the coin touches the page`)
+      assert.ok(s.page[3] >= size, 'it only ever grows')
+      size = s.page[3]
+    }
+    const last = await look(699.9)
+    const real = await p.evaluate(() => ['.panel', '.nav-add', '.nav'].map((s) => { const r = document.querySelector('#root ' + s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }))
+    near(last.page, real[0], 'the page')
+    near(last.coin, real[1], 'the + button')
+    near(last.nav, real[2], 'the nav')
+    // In the middle of it all, a tap where the button is going to be.
+    await look(150)
+    await p.mouse.click(real[1][0] + 20, real[1][1] + 20)
+    await p.waitForSelector('dialog .keypad')
+    await p.evaluate(() => document.getAnimations().forEach((a) => a.finish()))
+    await p.waitForSelector('#launch', { state: 'detached' })
+    assert.deepEqual(await p.evaluate(() => [document.documentElement.className, document.documentElement.dataset.launch, document.querySelector('.content').getAttribute('style')]), ['', undefined, ''])
+    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.nav')).opacity), '1')
     return p
+  },
+  async 'starting: the logo is there before the app, in the right look, and is not in the way'(b) {
+    const p = await open(b, { data: seed({ theme: 'dark' }) }), errs = p.errs
+    // A second page, where the app itself never arrives: what is left is the logo screen.
+    const q = await p.context().newPage()
+    await p.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister() })
+    await q.route(/assets\/.*\.js/, (r) => r.abort())
+    await q.goto(URL0)
+    const bare = await q.evaluate(() => { const s = document.getElementById('launch'), r = s.querySelector('svg').getBoundingClientRect(); return { logo: [r.x, r.y, r.width], root: document.getElementById('root').childElementCount, back: getComputedStyle(s).backgroundColor, strip: document.querySelector('meta[name=theme-color]').content } })
+    assert.deepEqual(bare, { logo: [147, 374, 96], root: 0, back: 'rgb(20, 17, 14)', strip: '#14110e' })
+    await q.close()
+    await freeze(p)
+    // On the home screen a phone has just shown its own light picture. The strip stays light with it, and turns dark as the app opens.
+    await p.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); window.__strip = []; document.addEventListener('DOMContentLoaded', () => window.__strip.push(document.querySelector('meta[name=theme-color]').content)) })
+    await p.reload()
+    await p.waitForFunction(() => window.__to)
+    assert.deepEqual(await p.evaluate(() => [window.__strip[0], document.documentElement.dataset.launch, document.querySelector('meta[name=theme-color]').content, document.documentElement.dataset.theme]), ['#f4f5fa', 'light', '#14110e', 'dark'])
+    // Straight to Add from the icon's menu: no waiting for the logo.
+    await p.goto(URL0 + '?do=add')
+    await p.waitForSelector('dialog .keypad')
+    await p.waitForSelector('#launch', { state: 'detached', timeout: 3000 })
+    assert.equal(await p.evaluate(() => !!window.__to), false, 'the long opening must not run under a card')
+    // Less movement: a short fade.
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.goto(URL0)
+    await p.waitForSelector('#launch', { state: 'detached', timeout: 3000 })
+    assert.equal(await p.evaluate(() => !!window.__to), false)
+    p.errs = errs.filter((e) => !/Failed to load resource|ERR_FAILED|access control checks/.test(e))
+    return p
+  },
+  async 'starting for the first time: the logo goes to its place on the first page'(b) {
+    const p = await open(b, { w: 375, h: 762 })
+    await freeze(p)
+    await p.reload()
+    await p.waitForFunction(() => window.__to)
+    const at = (t) => p.evaluate(async (t) => {
+      window.__to(t)
+      await new Promise(requestAnimationFrame)
+      const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width] }
+      return { logo: box('#launch svg'), place: box('.brand .mark'), text: +getComputedStyle(document.querySelector('.hello h1').parentElement).opacity }
+    }, t)
+    const a = await at(0), m = await at(250), z = await at(699.9)
+    assert.deepEqual(a.logo, [139.5, 333, 96])
+    assert.equal(m.text, 0, 'the words wait until the logo has passed')
+    z.logo.forEach((n, i) => assert.ok(Math.abs(n - z.place[i]) < 0.5, `${z.logo}, not ${z.place}`))
+    await p.evaluate(() => document.getAnimations().forEach((x) => x.finish()))
+    await p.waitForSelector('#launch', { state: 'detached' })
+    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.brand .mark')).opacity), '1')
+    await p.click('button:text-is("বাংলা")')
+    await p.waitForSelector('.kinds')
+    return p
+  },
+  async 'paid with: the wallets stay inside the padding, however many there are'(b) {
+    let p
+    const errs = []
+    for (const [n, w, h] of [[4, 375, 762], [7, 375, 762], [10, 375, 762], [7, 320, 568]]) {
+      if (p) { errs.push(...p.errs); await p.context().close() }
+      const d = seed(), kinds = ['cash', 'bkash', 'nagad', 'rocket', 'upay', 'savings']
+      d.wallets = Array.from({ length: n }, (_, i) => ({ id: kinds[i] ?? 'bank' + i, kind: kinds[i] ?? 'bank', name: kinds[i] ? '' : 'Bank ' + i, base: 1000000, spendable: true, order: i }))
+      p = await open(b, { data: d, w, h })
+      await nav(p, 3)
+      await wait(p, 600)
+      const look = () => p.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect(), row = document.querySelector('.w-scroll'), keys = box(document.querySelector('.keypad')), on = box(row.querySelector('[aria-pressed="true"]')), r = box(row)
+        const past = [...document.querySelectorAll('.sheet-in *')].filter((e) => !e.closest('.w-dot') && box(e).width && (box(e).left < keys.left - 0.6 || box(e).right > keys.right + 0.6)).map((e) => e.className || e.tagName)
+        return { past, dot: on.width, seen: on.left >= r.left + 3 && on.right <= r.right - 3, slides: row.scrollWidth > row.clientWidth + 1, after: row.style.getPropertyValue('--after') }
+      })
+      const a = await look()
+      assert.deepEqual(a.past, [], `${n} wallets at ${w}px`)
+      assert.ok(a.dot >= 36 && a.seen)
+      assert.equal(a.slides, n > 7 || w < 350)
+      assert.equal(a.after, a.slides ? '22px' : '0px', 'the fade shows if there is more')
+      // One that was out of sight can be chosen, and is then in full view.
+      await p.locator('.w-dot').last().click()
+      await wait(p, 300)
+      assert.ok((await look()).seen)
+    }
+    p.errs.push(...errs)
+    return p
+  },
+  async 'tapping outside closes the card, and it stays clear of every edge'(b) {
+    const p = await open(b, { data: seed(), w: 375, h: 762 })
+    for (const side of ['above', 'below', 'left', 'right']) {
+      await nav(p, 3)
+      await wait(p, 600)
+      const q = await p.locator('dialog').boundingBox()
+      const gap = { above: q.y, below: 762 - q.y - q.height, left: q.x, right: 375 - q.x - q.width }
+      assert.ok(gap[side] >= 13, side + ' has only ' + gap[side])
+      await p.mouse.click(side === 'left' ? 4 : side === 'right' ? 371 : 180, side === 'above' ? 5 : side === 'below' ? 757 : 380)
+      await wait(p, 600)
+      assert.equal(await p.locator('dialog').count(), 0, side)
+    }
+    // Tapping on it does not, and the page can be used while it is still closing.
+    await nav(p, 3)
+    await wait(p, 600)
+    await p.click('.w-dot[aria-label="Nagad"]')
+    assert.match(await p.textContent('.w-pick p'), /Paid with Nagad/)
+    await p.keyboard.press('Escape')
+    await wait(p, 60)
+    await p.locator('.nav > .nav-b:nth-child(2)').click({ force: true, timeout: 400 })
+    await wait(p, 900)
+    assert.equal(await p.locator('dialog').count(), 0)
+    assert.equal(await p.getAttribute('.nav > .nav-b:nth-child(2)', 'aria-current'), 'page')
+    return p
+  },
+  async 'banks: picked by logo, or typed and shown by first letter; old names find their logo'(b) {
+    const p = await open(b, { data: seed() })
+    await nav(p, 4)
+    await wait(p, 600)
+    assert.equal(await p.locator('.w-row:has-text("BRAC Bank") .logo').count(), 1)
+    const add = async () => {
+      await p.click('.head .round')
+      await wait(p, 600)
+      assert.equal(await p.locator('.bank-b').count(), 0)
+      await p.click('dialog .w-row:has-text("Bank")')
+      await wait(p)
+    }
+    await add()
+    // Every picture really loads.
+    const broken = await p.evaluate(async () => {
+      const all = [...document.querySelectorAll('.bank-b img')]
+      await Promise.all(all.map((i) => i.decode().catch(() => {})))
+      return [all.length, all.filter((i) => !i.naturalWidth).length]
+    })
+    assert.ok(broken[0] > 25 && broken[1] === 0, broken.join())
+    await p.fill('dialog .field', 'dutch')
+    await p.click('.bank-b:has-text("Dutch-Bangla")')
+    await keys(p, '900')
+    await p.click('.key.go')
+    await wait(p, 500)
+    await add()
+    await p.fill('dialog .field', 'Modhumoti')
+    await p.press('dialog .field', 'Enter')
+    await wait(p)
+    await p.click('.key.go')
+    await wait(p, 500)
+    const d = await db(p)
+    assert.equal(d.wallets.find((w) => w.bank === 'dbbl').base, T(900))
+    assert.equal(d.wallets.find((w) => w.name === 'Modhumoti').bank, undefined)
+    assert.equal(await p.locator('.w-row:has-text("Dutch-Bangla Bank") .logo').count(), 1)
+    assert.equal(await p.textContent('.w-row:has-text("Modhumoti") .letter'), 'M')
+    return p
+  },
+  async 'the page has its outline, with the same space on every side and round the nav'(b) {
+    // An installed app on a 13 mini, whose clock has a strip of its own, and the same size without one.
+    for (const strip of [50, 0]) {
+      const p = await open(b, { data: seed(), w: 375, h: 812 - strip, screen: { width: 375, height: 812 }, ua: IPHONE })
+      const r = await p.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect()
+        const a = box('.panel'), n = box('.nav'), fill = document.querySelector('.pocket-fill'), line = document.querySelector('.outline .line')
+        const hit = (path, x, y) => path.isPointInFill(new DOMPoint(x - a.left, y - a.top))
+        // Where the pocket's edge really is, straight above the nav's middle and beside it.
+        let up = n.top, side = n.left
+        while (hit(fill, n.left + n.width / 2, up - 1)) up--
+        while (hit(fill, side - 1, n.top + n.height / 2)) side--
+        const l = line.getBBox(), css = getComputedStyle(line)
+        return {
+          page: [a.left, innerWidth - a.right, innerHeight - a.bottom], top: a.top, corner: parseFloat(getComputedStyle(document.querySelector('.panel')).borderTopLeftRadius),
+          nav: [n.top - up, n.left - side, innerWidth - n.right, innerHeight - n.bottom],
+          line: [l.x, l.y, a.width - l.x - l.width, a.height - l.y - l.height], drawn: css.stroke !== 'none' && parseFloat(css.strokeWidth) > 1,
+          // The line goes round the nav: the middle of the page is inside it, and the nav is not.
+          inside: hit(line, a.left + a.width / 2, a.top + a.height / 2), round: !hit(line, n.left + n.width / 2, n.top + n.height / 2),
+          strip: [getComputedStyle(document.body).backgroundColor, document.querySelector('meta[name=theme-color]').content],
+          shell: getComputedStyle(document.documentElement).getPropertyValue('--shell').trim(),
+        }
+      })
+      const all = [...r.page, ...r.nav, ...(strip ? [] : [r.top])]
+      assert.ok(Math.max(...all) - Math.min(...all) <= 1.5, all.join())
+      assert.equal(r.top, strip ? 0 : r.page[0])
+      assert.equal(r.corner, 44 - r.page[0]) // it shares its centre with the phone's own corner
+      assert.ok(r.line.every((x) => x >= 0 && x < 1.5), r.line.join())
+      assert.ok(r.drawn && r.inside && r.round)
+      // The strip behind the clock matches the frame, or a line would show between them.
+      assert.equal(r.strip[1], r.shell)
+      assert.equal(r.strip[0], 'rgb(' + r.shell.match(/\w\w/g).map((x) => parseInt(x, 16)).join(', ') + ')')
+      if (!strip) return p
+      await p.context().close()
+    }
   },
   async 'computer layout: two columns, centred sheet, resizing back to a phone'(b) {
     const p = await open(b, { data: seed(), w: 1280, h: 800, touch: false })
@@ -434,7 +803,8 @@ const tests = {
 }
 ;(async () => {
   const b = await launch()
-  const names = Object.keys(tests)
+  // ONLY='home card' runs just the flows with that in their name.
+  const names = Object.keys(tests).filter((n) => n.includes(process.env.ONLY ?? ''))
   let bad = 0
   const q = [...names]
   await Promise.all(

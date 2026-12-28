@@ -11,7 +11,7 @@ export const Toast = () => {
   if (toast && toast !== last) setLast(toast)
   useEffect(() => {
     if (toast) return
-    const id = setTimeout(() => setLast(null), 220)
+    const id = setTimeout(() => setLast(null), 260)
     return () => clearTimeout(id)
   }, [toast])
   const show = toast ?? last

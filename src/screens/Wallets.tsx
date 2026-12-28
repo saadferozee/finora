@@ -26,7 +26,7 @@ export const Wallets = () => {
       <div className="cards">{wallets.map((w) => (
         <Flow key={w.id}>
           <button className={`w-row pearl k-${w.kind}`} onClick={() => openSheet({ k: 'wallet', id: w.id })}>
-            <span className="disc metal"><WalletMark kind={w.kind} size={20} /></span>
+            <span className="disc metal"><WalletMark w={w} size={20} /></span>
             <span className="row-t"><small>{walletName(w, lang)}</small><b>{m(bal.get(w.id)!)}</b></span>
             <span className="disc white"><ArrowUpRight size={18} strokeWidth={1.8} aria-hidden="true" /></span>
             <CardChip kind={w.kind} />

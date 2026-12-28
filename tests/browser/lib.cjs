@@ -104,9 +104,10 @@ function seed(o = {}, now = NOW) {
     },
   }
 }
-async function open(browser, { w = 390, h = 844, data, ua, touch = true, clip, sharp = 2 } = {}) {
+async function open(browser, { w = 390, h = 844, data, ua, touch = true, clip, sharp = 2, screen } = {}) {
   const ctx = await browser.newContext({
     viewport: { width: w, height: h },
+    screen,
     deviceScaleFactor: sharp,
     hasTouch: touch,
     isMobile: touch,
@@ -157,6 +158,8 @@ async function open(browser, { w = 390, h = 844, data, ua, touch = true, clip, s
     await page.reload()
     await page.waitForSelector('.nav')
   }
+  // The logo screen opens first. It has tests of its own.
+  await page.waitForSelector('#launch', { state: 'detached' })
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(1000)
   return page

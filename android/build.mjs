@@ -27,8 +27,8 @@ const work = join(here, 'build')
 rmSync(work, { recursive: true, force: true })
 mkdirSync(join(work, 'classes'), { recursive: true })
 
-// The web app. sw.js is left out: everything is already on the phone.
-cpSync(join(root, 'dist'), join(work, 'assets/www'), { recursive: true, filter: (f) => !f.endsWith('sw.js') })
+// The web app. sw.js is left out, as everything is already on the phone, and so are the logo screens for iPhones.
+cpSync(join(root, 'dist'), join(work, 'assets/www'), { recursive: true, filter: (f) => !/[\\/](sw\.js|launch)$/.test(f) })
 
 run(join(bt, 'aapt2' + exe), ['compile', '--dir', join(here, 'res'), '-o', join(work, 'res.zip')])
 run(join(bt, 'aapt2' + exe), ['link', '-o', join(work, 'raw.apk'), '-I', platform, '--manifest', join(here, 'AndroidManifest.xml'),

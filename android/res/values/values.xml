@@ -2,9 +2,24 @@
 <resources>
     <string name="add">Add expense</string>
     <string name="old_webview">Finora needs a newer Android System WebView. Please update it in the Play Store, then open Finora again.</string>
-    <color name="shell">#f3f5fa</color>
+    <!-- The same as COLOUR in src/lib/strip.ts. -->
+    <color name="shell">#f4f5fa</color>
+    <color name="shell_dark">#14110e</color>
+    <!-- The logo screen. Android 12 and later draw it from the windowSplash values, older ones from windowBackground. -->
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/shell</item>
         <item name="android:colorAccent">#3b3b3e</item>
+        <item name="android:windowBackground">@drawable/launch</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">@color/shell</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo</item>
     </style>
+    <!-- For the logo screen only, if that is the look chosen in the app. See Bridge.look() in MainActivity. -->
+    <style name="Dark" parent="App">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/shell_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo_dark</item>
+    </style>
+    <style name="Auto" parent="App" />
 </resources>

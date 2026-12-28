@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Data, Txn } from '../src/lib/types.ts'
-import { balances, billStatuses, dharBalances, planOf, salaryDue } from '../src/lib/plan.ts'
+import { balances, billStatuses, dharBalances, lastWeek, moneyFlow, planOf, salaryDue } from '../src/lib/plan.ts'
 import { cycleOf, dayKey, dueIn } from '../src/lib/dates.ts'
-import { quickTaps } from '../src/lib/quick.ts'
 import { amountText, money, parseAmount, typed } from '../src/lib/money.ts'
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime()
@@ -154,18 +153,6 @@ test('dhar nets per person, ignoring case and spaces', () => {
   assert.equal(p.net, 30000)
 })
 
-test('quick taps: the habit at this hour comes first, bills never', () => {
-  const now = at(2026, 12, 27, 9)
-  const t: Txn[] = []
-  for (let i = 1; i <= 5; i++) {
-    t.push(spend(`r${i}`, 4000, at(2026, 12, 27 - i, 9), { category: 'ride' }))
-    t.push(spend(`l${i}`, 12000, at(2026, 12, 27 - i, 14)))
-  }
-  t.push(spend('b', 500000, at(2026, 12, 26, 9), { billId: 'x' }))
-  const q = quickTaps(t, new Set(['cash']), now)
-  assert.deepEqual(q.map((x) => x.amount), [4000, 12000])
-})
-
 test('money: lakh grouping, Bangla digits, poisha', () => {
   const plain = (s: string) => s.replaceAll('\u2009', '')
   assert.equal(plain(money(10234500, 'en')), '৳1,02,345')
@@ -175,4 +162,49 @@ test('money: lakh grouping, Bangla digits, poisha', () => {
   assert.equal(parseAmount('120.5'), 12050)
   assert.equal(typed('1250.', 'en'), '1,250.')
   assert.equal(amountText(12050), '120.50')
+})
+
+test('money flow: both sides always add up, and match the other pages', () => {
+  const [from, to] = [at(2026, 12, 1, 0), at(2027, 1, 1, 0)]
+  const adds = (d: Data) => {
+    const f = moneyFlow(d, from, to)
+    assert.equal(f.had + f.came + f.borrowed + f.fromAside, f.bills + f.daily + f.lent + f.aside + f.left)
+    return f
+  }
+  const x = (o: object) => ({ id: Math.random().toString(), walletId: 'bk', at: at(2026, 12, 10), ...o }) as Txn
+  // Just started: what's in the wallets is where the money came from.
+  assert.deepEqual(adds(data({ txns: [spend('a', 2000, at(2026, 12, 28))] })), { had: 1200000, incomes: [], came: 0, borrowed: 0, fromAside: 0, bills: 0, daily: 2000, lent: 0, aside: 0, left: 1198000 })
+  const busy = [
+    x({ type: 'income', category: 'salary', amount: 3500000, at: at(2026, 11, 5) }),
+    x({ type: 'income', category: 'tuition', amount: 300000 }),
+    x({ type: 'income', category: 'salary', amount: 3000000, fee: 1000 }),
+    x({ type: 'income', category: 'tuition', amount: 200000 }),
+    x({ type: 'expense', category: 'bills', billId: 'rent', amount: 800000 }),
+    x({ type: 'expense', category: 'food', amount: 120000 }),
+    x({ type: 'transfer', toWalletId: 'dps', amount: 500000, fee: 1850 }),
+    x({ type: 'transfer', toWalletId: 'cash', amount: 300000, fee: 5550 }),
+    x({ type: 'dhar', dir: 'out', person: 'Rafi', amount: 150000 }),
+    x({ type: 'dhar', dir: 'in', person: 'Nusrat', amount: 50000 }),
+  ]
+  const f = adds(data({ txns: busy }))
+  assert.deepEqual([f.had, f.came, f.bills, f.daily, f.lent, f.aside], [4700000, 3500000, 800000, 128400, 100000, 500000])
+  assert.deepEqual(f.incomes, [['salary', 3000000], ['tuition', 500000]])
+  const bal = balances(data({ txns: busy }))
+  assert.equal(f.left, bal.get('cash')! + bal.get('bk')!)
+  // Living off savings and a loan: those become sources.
+  const g = adds(data({ txns: [x({ type: 'transfer', walletId: 'dps', toWalletId: 'cash', amount: 700000 }), x({ type: 'dhar', dir: 'in', person: 'Rafi', amount: 90000 }), x({ type: 'expense', category: 'food', walletId: 'dps', amount: 10000 })] }))
+  assert.deepEqual([g.fromAside, g.aside, g.borrowed, g.lent], [710000, 0, 90000, 0])
+})
+
+test('last 7 days: today last, bills left out, compared up to the same hour', () => {
+  const now = at(2026, 12, 28, 18)
+  const w = lastWeek(data({ txns: [
+    spend('a', 1000, now), spend('b', 500, at(2026, 12, 22, 0)), spend('c', 700, at(2026, 12, 21, 17)), spend('d', 900, at(2026, 12, 21, 20)),
+    spend('e', 300, at(2026, 12, 15, 0)), spend('f', 5000, at(2026, 12, 14, 23)), spend('g', 800000, at(2026, 12, 25), { billId: 'rent' }),
+  ] }), now)
+  assert.deepEqual(w.days.map((d) => d.sum), [500, 0, 0, 0, 0, 0, 1000])
+  assert.deepEqual([w.total, w.before, w.billed], [1500, 1000, true])
+  // Nothing to compare with in the first two weeks.
+  assert.equal(lastWeek(data({}, { startedAt: at(2026, 12, 20) }), now).before, undefined)
+  assert.deepEqual([28, 26, 20].map((d) => lastWeek(data({}, { startedAt: at(2026, 12, d) }), now).used), [1, 3, 7])
 })

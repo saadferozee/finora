@@ -2,9 +2,10 @@
  * Things open out of whatever was tapped, and go back into it when closed.
  * Only transform, clip-path and opacity move, so nothing is laid out again mid-animation.
  */
-export const EASE = 'cubic-bezier(.32, .72, 0, 1)'
-const FADE = 'cubic-bezier(.45, 0, .55, 1)'
-export const OPEN_MS = 440, CLOSE_MS = 340, PAGE_MS = 420
+/** Apple's standard spring (half a second, no bounce), fitted to a curve. Same as --ease in app.css. */
+export const EASE = 'cubic-bezier(.29, .4, .15, 1)'
+export const FADE = 'cubic-bezier(.45, 0, .55, 1)'
+export const OPEN_MS = 600, CLOSE_MS = 480, PAGE_MS = 600
 
 export interface Rect { left: number; top: number; width: number; height: number }
 export interface Origin {
@@ -31,6 +32,17 @@ const radiusOf = (el: HTMLElement, r: Rect) => {
   return Math.min(v.includes('%') ? (n / 100) * r.height : n, r.width / 2, r.height / 2)
 }
 
+/** A still copy. Copies forget how far a sliding row had moved, so it is held in place there. */
+const copyOf = (el: HTMLElement) => {
+  const copy = el.cloneNode(true) as HTMLElement
+  const rows = copy.querySelectorAll<HTMLElement>('.slides')
+  el.querySelectorAll('.slides').forEach((row, i) => {
+    rows[i].style.cssText += ';overflow:hidden;scroll-snap-type:none'
+    for (const x of rows[i].children) (x as HTMLElement).style.transform = `translateX(${-row.scrollLeft}px)`
+  })
+  return copy
+}
+
 /* The last button pressed, remembered only for the click that is being handled. */
 let tapped: HTMLElement | null = null
 export const watchTaps = () => {
@@ -40,16 +52,18 @@ export const watchTaps = () => {
   }, true)
 }
 export const takeOrigin = (previous?: Origin): Origin | undefined => {
-  const el = tapped
+  // A slide is part of a card, and it's the card that opens.
+  const el = tapped?.closest<HTMLElement>('[data-card]') ?? tapped
   if (!el || calm()) return undefined
   const rect = placeOf(el)
   if (!rect.width) return undefined
   // A sheet opened from inside another sheet goes back to where the first one came from.
   const home = el.closest('dialog') ? previous?.home : el
-  return { rect, radius: radiusOf(el, rect), node: el.cloneNode(true) as HTMLElement, home }
+  return { rect, radius: radiusOf(el, rect), node: copyOf(el), home }
 }
 
-const WHOLE = 'inset(0px 0px 0px 0px round 0px)'
+/** Fully open. The clip ends outside the box, so it never cuts the shadow. */
+const open = (round: string) => `inset(-60px -60px -60px -60px round ${round})`
 /** Keyframe that makes `box` look exactly like the small shape at `r`. */
 const shrunk = (box: Rect, r: Rect, radius: number): Keyframe => {
   const s = Math.max(0.02, Math.min(1, r.width / box.width))
@@ -77,12 +91,12 @@ const picture = (el: HTMLElement, o: Origin, node: HTMLElement) => {
 /** Opens `el` out of `o`. `inner` is its content, which fades in as it grows. */
 export const grow = (el: HTMLElement, inner: HTMLElement, o: Origin | undefined, ms = OPEN_MS) => {
   if (calm()) return void el.animate({ opacity: [0, 1] }, 160)
-  if (!o) return void el.animate({ transform: ['translateY(100%)', 'none'] }, { duration: ms, easing: EASE })
+  if (!o) return void el.animate({ opacity: [0, 1], translate: ['0 40px', '0 0'] }, { duration: ms, easing: EASE })
   const box = el.getBoundingClientRect()
   const cs = getComputedStyle(el)
   const round = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].join(' ')
   const g = picture(el, o, o.node)
-  el.animate([shrunk(box, o.rect, o.radius), { transform: 'translate(0px, 0px) scale(1)', clipPath: `inset(0px 0px 0px 0px round ${round})` }], { duration: ms, easing: EASE })
+  el.animate([shrunk(box, o.rect, o.radius), { transform: 'translate(0px, 0px) scale(1)', clipPath: open(round) }], { duration: ms, easing: EASE })
   inner.animate({ opacity: [0, 1] }, { duration: ms * 0.5, easing: FADE })
   g.animate({ opacity: [1, 0] }, { duration: ms * 0.42, easing: FADE, fill: 'forwards' }).onfinish = () => g.remove()
 }
@@ -90,7 +104,7 @@ export const grow = (el: HTMLElement, inner: HTMLElement, o: Origin | undefined,
 /** Sends `el` back into what it came from, starting from wherever it is right now. */
 export const shrink = (el: HTMLElement, inner: HTMLElement, o: Origin | undefined) => {
   const now = getComputedStyle(el)
-  const from = { transform: now.transform, clipPath: now.clipPath === 'none' ? WHOLE : now.clipPath, translate: now.translate }
+  const from = { transform: now.transform, clipPath: now.clipPath === 'none' ? open(now.borderTopLeftRadius) : now.clipPath, translate: now.translate, opacity: now.opacity }
   const shown = getComputedStyle(inner).opacity
   for (const a of [...el.getAnimations(), ...inner.getAnimations()]) a.cancel()
   el.style.translate = ''
@@ -101,12 +115,12 @@ export const shrink = (el: HTMLElement, inner: HTMLElement, o: Origin | undefine
   const rect = home?.isConnected ? placeOf(home) : undefined
   const seen = rect && rect.width > 0 && rect.top < innerHeight && rect.top + rect.height > 0
   if (!home || !seen) {
-    return void el.animate([{ transform: from.transform, translate: from.translate }, { transform: 'translateY(105%)', translate: '0px' }], opt)
+    return void el.animate([from, { transform: 'none', clipPath: from.clipPath, translate: '0 40px', opacity: 0 }], opt)
   }
-  const node = home.cloneNode(true) as HTMLElement
+  const node = copyOf(home)
   const g = picture(el, { ...o, rect, node }, node)
   g.style.opacity = '0'
-  el.animate([{ ...from }, { ...shrunk(el.getBoundingClientRect(), rect, radiusOf(home, rect)), translate: '0px' }], opt)
+  el.animate([{ ...from }, { ...shrunk(el.getBoundingClientRect(), rect, radiusOf(home, rect)), translate: '0px', opacity: 1 }], opt)
   inner.animate({ opacity: [shown, 0] }, { duration: CLOSE_MS * 0.6, easing: FADE, fill: 'forwards' })
   g.animate({ opacity: [0, 1] }, { duration: CLOSE_MS * 0.4, delay: CLOSE_MS * 0.12, easing: FADE, fill: 'forwards' })
 }
@@ -121,13 +135,16 @@ export const leavePage = () => {
   const s = document.querySelector<HTMLElement>('.scroller')
   if (!s || !pageFrom) return
   const y = s.scrollTop
-  still = s.cloneNode(true) as HTMLElement
+  still = copyOf(s)
   still.classList.add('still-page')
   still.removeAttribute('tabindex')
   still.setAttribute('aria-hidden', 'true')
   still.inert = true
   still.querySelector('.lifted')?.remove()
   ;(still.firstElementChild as HTMLElement).style.transform = `translateY(${-y}px)`
+  // The copy hasn't scrolled, so what stays in place has to be moved back there.
+  const pin = still.querySelector<HTMLElement>('.pin')
+  if (pin && s.classList.contains('pinned')) pin.style.transform = `translateY(${y}px)`
   s.after(still)
 }
 export const enterPage = (scroller: HTMLElement, content: HTMLElement) => {

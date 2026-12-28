@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useData } from './lib/store.ts'
 import { closeSheet, listenBack, useUi, type OpenSheet } from './lib/ui.ts'
 import { native } from './lib/native.ts'
+import { paintStrip } from './lib/strip.ts'
 import { CLOSE_MS, OPEN_MS, calm } from './lib/motion.ts'
 import { Frame } from './ui/Frame.tsx'
 import { Toast } from './ui/Toast.tsx'
-import { Opening } from './ui/Opening.tsx'
 import { SheetContext } from './ui/Sheet.tsx'
 import { Home } from './screens/Home.tsx'
 import { Month } from './screens/Month.tsx'
@@ -62,13 +62,15 @@ const useTheme = () => {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'auto' && mq.matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelector('meta[name=theme-color]')!.setAttribute('content', dark ? '#14110e' : '#f3f5fa')
-      native?.theme(dark ? '#14110e' : '#f3f5fa', dark)
+      paintStrip(dark, !!document.querySelector('.covered'))
     }
     // Changing it later cross-fades the whole screen, where the browser can.
     if (first.current || calm() || !document.startViewTransition) apply()
     else document.startViewTransition(apply)
     first.current = false
+    // For the logo screen of the next start, which comes before the entries are read (public/first.js).
+    try { localStorage.setItem('theme', theme) } catch { /* storage is blocked */ }
+    native?.look(theme)
     mq.addEventListener('change', apply)
     return () => mq.removeEventListener('change', apply)
   }, [theme])
@@ -80,6 +82,7 @@ export const App = () => {
   const { tab, sheet } = useUi()
   useTheme()
   useEffect(listenBack, [])
+  useLayoutEffect(() => paintStrip(document.documentElement.dataset.theme === 'dark', !!sheet), [!sheet])
   useEffect(() => { if (!onboarded) closeSheet() }, [onboarded])
 
   return (
@@ -94,7 +97,6 @@ export const App = () => {
       <div className="scrim" />
       {onboarded && <Sheets />}
       <Toast />
-      {onboarded && !sheet && <Opening />}
     </div>
   )
 }

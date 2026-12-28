@@ -6,18 +6,20 @@ import {
 } from '../lib/store.ts'
 import { balances, dharBalances, effect, personKey, planOf } from '../lib/plan.ts'
 import { THIN, amountText, money, parseAmount, typed } from '../lib/money.ts'
-import { BANKS, BILL, CATEGORY, WALLET, digits, fmtDate, t } from '../lib/i18n.ts'
+import { BILL, CATEGORY, WALLET, digits, fmtDate, t } from '../lib/i18n.ts'
 import { buzz, closeSheet, openSheet, toast, type SheetView } from '../lib/ui.ts'
 import { native } from '../lib/native.ts'
 import { readBackup, sendBackup } from '../lib/backup.ts'
 import { inAppBrowser, isInstalled, platform, promptInstall, useCanPrompt } from '../lib/install.ts'
 import { CardChip, Initial, SureButton, Switch, TxnRow, WalletMark, billName, onDay, useMoney, walletName } from '../ui/bits.tsx'
-import { Bismillah } from '../ui/Bismillah.tsx'
+import { Mark } from '../ui/Mark.tsx'
 import { Seg } from '../ui/Seg.tsx'
 import { Keypad } from '../ui/Keypad.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { WalletPick } from './Add.tsx'
+import { BankPick } from '../ui/BankPick.tsx'
+import { WalletPick } from '../ui/WalletPick.tsx'
 import { InstallSteps } from './InstallSteps.tsx'
+import { version } from '../../package.json'
 
 type P<K extends SheetView['k']> = { view: Extract<SheetView, { k: K }>; closing: boolean }
 
@@ -157,12 +159,12 @@ export const WalletSheet = ({ view, closing }: P<'wallet'>) => {
       ) : (
         <>
           <button className={`w-big pearl k-${w.kind}`} onClick={() => { setV(amountText(Math.abs(bal))); setNeg(bal < 0); setEdit(true) }}>
-            <em>{walletName(w, lang)}</em><WalletMark kind={w.kind} size={20} />
+            <em>{walletName(w, lang)}</em><WalletMark w={w} size={22} />
             <strong>{m(bal)}</strong><small>{t(lang, 'setBal')}</small><CardChip kind={w.kind} />
           </button>
           <div className="set-row"><span><b>{t(lang, 'countIn')}</b><small>{t(lang, 'countInSub')}</small></span><Switch on={w.spendable} label={t(lang, 'countIn')} set={(spendable) => saveWallet({ ...w, spendable })} /></div>
           {(w.kind === 'bank' || w.kind === 'savings') && (
-            <label className="set-row"><span><b>{t(lang, 'name')}</b></span><input className="field inline" maxLength={24} value={w.name} placeholder={WALLET[w.kind][lang]} onChange={(e) => saveWallet({ ...w, name: e.target.value })} /></label>
+            <label className="set-row"><span><b>{t(lang, 'name')}</b></span><input className="field inline" maxLength={24} value={w.name} placeholder={walletName({ ...w, name: '' }, lang)} onChange={(e) => saveWallet({ ...w, name: e.target.value })} /></label>
           )}
           {recent.length > 0 && <><h3>{t(lang, 'recent')}</h3>{recent.map((x) => <TxnRow key={x.id} x={x} walletId={w.id} />)}</>}
           <SureButton className="pill ghost bad" sure={t(lang, 'delSure')} onSure={() => { deleteWallet(w.id); closeSheet(); toast({ text: t(lang, 'deleted'), undo: () => saveWallet(w) }) }}><Trash2 size={16} aria-hidden="true" />{t(lang, 'delWallet')}</SureButton>
@@ -176,10 +178,11 @@ const KINDS = Object.keys(WALLET) as WalletKind[]
 export const NewWallet = ({ closing }: P<'newWallet'>) => {
   const { settings: { lang } } = useData()
   const [kind, setKind] = useState<WalletKind | null>(null)
-  const [name, setName] = useState('')
+  // Banks are asked for only after "Bank" is tapped.
+  const [bank, setBank] = useState<{ name: string; bank?: string } | null>(null)
   const [v, setV] = useState('')
   const save = () => {
-    const w = makeWallet(kind!, parseAmount(v), name)
+    const w = makeWallet(kind!, parseAmount(v), bank?.name, bank?.bank)
     saveWallet(w)
     closeSheet()
     toast({ text: t(lang, 'billSaved', { x: walletName(w, lang) }), undo: () => deleteWallet(w.id) })
@@ -189,21 +192,22 @@ export const NewWallet = ({ closing }: P<'newWallet'>) => {
       <Sheet title={t(lang, 'addWallet')} closing={closing}>
         {KINDS.map((k) => (
           <button key={k} className={`w-row pearl k-${k}`} onClick={() => setKind(k)}>
-            <span className="disc metal"><WalletMark kind={k} size={20} /></span><span className="row-t"><b>{WALLET[k][lang]}</b></span>
+            <span className="disc metal"><WalletMark w={{ kind: k }} size={20} /></span><span className="row-t"><b>{WALLET[k][lang]}</b></span><CardChip kind={k} />
           </button>
         ))}
       </Sheet>
     )
   }
+  if (kind === 'bank' && !bank) return <Sheet title={t(lang, 'bankName')} closing={closing}><div className="part" key="bank"><BankPick pick={setBank} /></div></Sheet>
+  const made = { kind, name: '', ...bank }
   return (
-    <Sheet title={name || WALLET[kind][lang]} closing={closing}>
-      {kind === 'bank' && (
-        <><p className="hint">{t(lang, 'bankName')}</p>
-          <div className="chips">{BANKS.map((b) => <button key={b} className="chip" aria-pressed={name === b} onClick={() => setName(name === b ? '' : b)}>{b}</button>)}</div></>
-      )}
+    <Sheet title={walletName(made, lang)} closing={closing}>
+      <div className="part" key="much">
+      <div className={`w-new pearl k-${kind}`}><WalletMark w={made} size={26} /></div>
       <p className="hint">{t(lang, 'setBal')}</p>
       <Amount value={v} lang={lang} />
       <Keypad lang={lang} value={v} onChange={setV} canDone onDone={save} doneLabel={t(lang, 'save')} />
+      </div>
     </Sheet>
   )
 }
@@ -350,7 +354,7 @@ export const Settings = ({ closing }: P<'settings'>) => {
         </div>
       )}
       <SureButton className="pill ghost bad" sure={t(lang, 'wipeSure')} onSure={() => { closeSheet(); void wipe().catch(() => toast({ text: t(lang, 'saveFailed'), tone: 'bad' })) }}><Trash2 size={16} aria-hidden="true" />{t(lang, 'wipe')}</SureButton>
-      <footer className="about"><Bismillah framed /><p>{t(lang, 'privacy')}</p></footer>
+      <footer className="about"><Mark size={44} /><b>Finora {version}</b><p>{t(lang, 'privacy')}</p></footer>
     </Sheet>
   )
 }

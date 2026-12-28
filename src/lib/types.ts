@@ -11,6 +11,8 @@ export interface Wallet {
   kind: WalletKind
   /** Empty means "use the kind's own name", so it follows the app language. */
   name: string
+  /** Which bank it is, when it's one we know (src/lib/banks.ts). */
+  bank?: string
   /** Balance before any entry in the app. Current balance = base + entries. */
   base: Poisha
   /** False for money you don't want counted in "left for today". */

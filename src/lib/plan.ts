@@ -1,5 +1,5 @@
-import type { Bill, Data, Poisha, Txn, Wallet } from './types.ts'
-import { addDays, cycleOf, daysBetween, dueIn, startOfDay, type Cycle } from './dates.ts'
+import type { Bill, Data, IncomeCategory, Poisha, Txn, Wallet } from './types.ts'
+import { DAY, addDays, cycleOf, daysBetween, dueIn, startOfDay, type Cycle } from './dates.ts'
 
 /** How one entry changes one wallet. */
 export const effect = (t: Txn, walletId: string): Poisha => {
@@ -133,6 +133,69 @@ export const planOf = (data: Data, now: number): Plan => {
     cycle, daysLeft, allowance, spentToday, left: allowance - spentToday, tomorrow, basis,
     income, extra, billsTotal, saving, flexSpent, inHand, unpaidBills, partial,
   }
+}
+
+export interface MoneyFlow {
+  /** Where it came from. `had` is what daily wallets held when the month began. */
+  had: Poisha; came: Poisha; borrowed: Poisha; fromAside: Poisha
+  /** What came in, by kind, the largest first. */
+  incomes: [IncomeCategory, Poisha][]
+  /** Where it went. `left` is what daily wallets hold now. */
+  bills: Poisha; daily: Poisha; lent: Poisha; aside: Poisha; left: Poisha
+}
+/**
+ * The month from start to end as one stream: had + came = went + left.
+ * Spent and came in match the Month page, and what's left matches the Wallets page.
+ */
+export const moneyFlow = (data: Pick<Data, 'wallets' | 'txns'>, start: number, end: number): MoneyFlow => {
+  const kept = data.wallets.filter((w) => !w.spendable).map((w) => w.id)
+  const kinds = new Map<IncomeCategory, Poisha>()
+  let came = 0, bills = 0, daily = 0, lent = 0, aside = 0, left = 0
+  for (const t of data.txns) {
+    if (t.at < start || t.at >= end) continue
+    if (t.type === 'income') {
+      came += t.amount
+      kinds.set(t.category, (kinds.get(t.category) ?? 0) + t.amount)
+    }
+    if (t.type === 'dhar') lent += t.dir === 'out' ? t.amount : -t.amount
+    if (isBill(t)) bills += spentBy(t)
+    else daily += spentBy(t)
+    for (const id of kept) aside += effect(t, id)
+  }
+  const bal = balances(data)
+  for (const w of data.wallets) if (w.spendable) left += bal.get(w.id)!
+  return {
+    // Whatever the entries don't explain was there before them.
+    had: bills + daily + lent + aside + left - came,
+    incomes: [...kinds].sort((a, b) => b[1] - a[1]),
+    came, borrowed: Math.max(0, -lent), fromAside: Math.max(0, -aside),
+    bills, daily, lent: Math.max(0, lent), aside: Math.max(0, aside), left,
+  }
+}
+
+export interface Week {
+  /** Everyday spending on each of the last 7 days, today last. */
+  days: { at: number; sum: Poisha }[]
+  total: Poisha
+  /** The 7 days before, up to this same hour. Nothing if the app wasn't in use yet. */
+  before?: Poisha
+  /** A bill was paid in these days. It is not in the sums. */
+  billed: boolean
+  /** How many of these days the app was in use. */
+  used: number
+}
+export const lastWeek = (data: Pick<Data, 'txns' | 'settings'>, now: number): Week => {
+  const days = Array.from({ length: 7 }, (_, i) => ({ at: addDays(now, i - 6), sum: 0 }))
+  const end = addDays(now, 1), from = addDays(now, -13)
+  let before = 0, billed = false
+  for (const t of data.txns) {
+    if (t.at < from || t.at >= end) continue
+    const day = days[6 - daysBetween(t.at, now)]
+    if (isBill(t)) billed ||= !!day
+    else if (day) day.sum += spentBy(t)
+    else if (t.at <= now - 7 * DAY) before += spentBy(t)
+  }
+  return { days, total: days.reduce((s, d) => s + d.sum, 0), before: startOfDay(data.settings.startedAt) <= from ? before : undefined, billed, used: Math.max(1, Math.min(7, daysBetween(data.settings.startedAt, now) + 1)) }
 }
 
 /** Payday has come but no salary is recorded. Salaries run late, so we ask. */

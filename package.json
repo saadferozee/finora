@@ -1,7 +1,7 @@
 {
   "name": "finora",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -11,6 +11,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "apk": "npm run build && node android/build.mjs",
+    "logo-screens": "node tools/logo-screens.mjs",
+    "pictures": "node tools/pictures.mjs",
+    "demo": "node tools/demo.mjs",
     "test": "node --test tests/*.test.ts",
     "test:browser": "npm run build && node tests/browser/run.cjs"
   },

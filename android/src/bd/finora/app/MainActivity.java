@@ -8,6 +8,7 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -28,6 +29,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.SplashScreenView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -43,13 +45,16 @@ public class MainActivity extends Activity {
     /** Entries are stored under this address. Changing it would hide everyone's data. */
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/";
-    private static final int OLDEST_WEBVIEW = 107;
+    /** The first one with dvh in CSS, which the layout is made with. */
+    private static final int OLDEST_WEBVIEW = 108;
     private static final int PICK = 1, SAVE = 2;
 
     private FrameLayout root;
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private String saving;
+    /** From the middle of the page to the middle of the screen, in the page's pixels. */
+    private volatile float middle;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -57,6 +62,7 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         setContentView(root);
         keepClearOfBars();
+        showLogo();
         if (tooOld()) {
             new AlertDialog.Builder(this).setMessage(R.string.old_webview).setCancelable(false)
                 .setPositiveButton(android.R.string.ok, (d, w) -> finish()).show();
@@ -64,6 +70,20 @@ public class MainActivity extends Activity {
         }
         // A restored screen must not add the same shared SMS again.
         start(state == null ? address(getIntent()) : HOME);
+    }
+
+    /**
+     * The logo stays behind the page until the page has drawn the same one in the same place (index.html).
+     * Then src/lib/launch.ts opens the app out of it.
+     */
+    private void showLogo() {
+        String look = getPreferences(MODE_PRIVATE).getString("look", "light");
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        boolean dark = look.equals("dark") || (look.equals("auto") && night);
+        getWindow().setBackgroundDrawableResource(dark ? R.drawable.launch_dark : R.drawable.launch);
+        darkBars(dark);
+        // Android would fade and move its own logo away. It is the same picture, so it can simply go.
+        if (Build.VERSION.SDK_INT >= 31) getSplashScreen().setOnExitAnimationListener(SplashScreenView::remove);
     }
 
     private static boolean tooOld() {
@@ -131,17 +151,21 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v, in) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets b = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(b.left, b.top, b.right, b.bottom);
+                keepClear(b.left, b.top, b.right, b.bottom);
                 return WindowInsets.CONSUMED;
             }
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            keepClear(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
             return in.consumeSystemWindowInsets();
         });
     }
 
+    private void keepClear(int left, int top, int right, int bottom) {
+        root.setPadding(left, top, right, bottom);
+        middle = (bottom - top) / 2f / getResources().getDisplayMetrics().density;
+    }
+
     @SuppressWarnings("deprecation")
-    private void paintBars(int color, boolean dark) {
-        root.setBackgroundColor(color);
+    private void darkBars(boolean dark) {
         Window w = getWindow();
         if (Build.VERSION.SDK_INT >= 30) {
             int both = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -211,8 +235,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void theme(String color, boolean dark) {
             int c = Color.parseColor(color);
-            runOnUiThread(() -> paintBars(c, dark));
+            runOnUiThread(() -> { root.setBackgroundColor(c); darkBars(dark); });
         }
+
+        /** The look chosen in the app: light, dark or auto. The next start shows its logo in it. */
+        @JavascriptInterface
+        public void look(String look) {
+            getPreferences(MODE_PRIVATE).edit().putString("look", look).apply();
+            if (Build.VERSION.SDK_INT >= 31) getSplashScreen().setSplashScreenTheme(look.equals("dark") ? R.style.Dark : look.equals("auto") ? R.style.Auto : R.style.App);
+        }
+
+        @JavascriptInterface
+        public float middle() { return middle; }
     }
 
     private final class Chrome extends WebChromeClient {

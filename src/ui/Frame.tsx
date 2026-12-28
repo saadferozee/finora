@@ -2,22 +2,21 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Nav } from './Nav.tsx'
 import { WIDE, useUi } from '../lib/ui.ts'
 import { enterPage } from '../lib/motion.ts'
+import { bend, outline, pocket, shapeOf, type Shape } from '../lib/shape.ts'
 
-/** Corner radius of the panel, and of the pocket's inner curve. */
-const R = 30, INNER = 26
 /** Scroll distance over which a block opens from narrow to full width. */
 const RANGE = 40
+/** The space round the page's content, and the least room Home's wallets and sliding card need. */
+const PAD = 12, LEAST = 246
 
-interface Pocket { w: number; h: number }
-
-/** Shell-coloured shape laid over the panel's lower right: the pocket the nav sits in. */
-const PocketShape = ({ w, h }: Pocket) => {
-  const W = w + R, H = h + R
-  const edge = `M${W} 0A${R} ${R} 0 0 1 ${W - R} ${R}L${R + INNER} ${R}A${INNER} ${INNER} 0 0 0 ${R} ${R + INNER}L${R} ${H - R}A${R} ${R} 0 0 1 0 ${H}`
+/** The outline of the whole page, and the pocket cut into its lower right for the nav. */
+const Outline = (shape: Shape) => {
+  const { W, H } = shape, { y } = bend(shape)
   return (
-    <svg className="pocket" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-      <path className="pocket-fill" d={`${edge}L${W + 2} ${H + 2}L${W + 2} 0Z`} />
-      <path className="pocket-edge" d={edge} fill="none" />
+    <svg className="outline" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <path className="pocket-fill" d={`M${W} ${y}${pocket(shape)}V${H + 2}H${W + 2}V${y}Z`} />
+      {/* Moved inwards by half its own width, so the panel's edge doesn't cut it. */}
+      <path className="line" d={outline(shape, 0.7)} />
     </svg>
   )
 }
@@ -25,7 +24,9 @@ const PocketShape = ({ w, h }: Pocket) => {
 /**
  * The notched panel. Every direct block marked `data-flow` is narrow while any
  * part of it sits beside the nav, and opens to full width once it has scrolled
- * clear. Block heights never depend on width, so nothing jumps. A computer-sized
+ * clear. Block heights never depend on width, so nothing jumps. If the page has a
+ * part that stays in place (`.pin`), it ends right above the nav, and everything
+ * after it is always beside the nav. A computer-sized
  * window has room for a margin beside the nav, so there the blocks stay put.
  */
 export const Frame = ({ children }: { children: ReactNode }) => {
@@ -34,35 +35,43 @@ export const Frame = ({ children }: { children: ReactNode }) => {
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const nav = useRef<HTMLElement>(null)
-  const [pocket, setPocket] = useState<Pocket>({ w: 0, h: 0 })
+  const [shape, setShape] = useState<Shape | null>(null)
 
   useLayoutEffect(() => {
     const p = panel.current!, s = scroller.current!, c = content.current!, n = nav.current!
     let blocks: { el: HTMLElement; bottom: number; at: number }[] = []
-    let top = 0, inset = 0, raf = 0
+    let top = 0, inset = 0, raf = 0, pinned = false
 
     const flow = () => {
       raf = 0
       const y = s.scrollTop
       for (const b of blocks) {
         const past = (b.bottom - y - (top - RANGE)) / RANGE
-        const k = past <= 0 ? 0 : past >= 1 ? 1 : past * past * (3 - 2 * past)
+        const k = pinned ? (b.el.closest('.pin') ? 0 : 1) : past <= 0 ? 0 : past >= 1 ? 1 : past * past * (3 - 2 * past)
         const at = Math.round(k * inset)
         if (at !== b.at) { b.at = at; b.el.style.marginRight = `${at}px` }
       }
     }
     const measure = () => {
-      const pr = p.getBoundingClientRect(), nr = n.getBoundingClientRect()
+      const next = shapeOf(p, n), { w, h } = next
       // Undo any scaling, as this can run while the page is opening or behind a sheet.
-      const k = p.offsetWidth / (pr.width || 1), cr = c.getBoundingClientRect(), ck = c.offsetWidth / (cr.width || 1)
-      const w = Math.round((pr.right - nr.left) * k + 8), h = Math.round((pr.bottom - nr.top) * k + 10)
-      setPocket((q) => (q.w === w && q.h === h ? q : { w, h }))
+      const cr = c.getBoundingClientRect(), ck = c.offsetWidth / (cr.width || 1)
+      setShape((q) => (q && (Object.keys(next) as (keyof Shape)[]).every((x) => q[x] === next[x]) ? q : next))
       const pad = parseFloat(getComputedStyle(c).paddingRight)
       const wide = matchMedia(WIDE).matches
-      top = p.offsetHeight - h - 10
-      inset = wide ? 0 : w - pad + 12
+      top = p.offsetHeight - h - 16
+      inset = wide ? 0 : w - pad + 10
       if (wide) p.style.removeProperty('--narrow')
       else p.style.setProperty('--narrow', `${Math.round(p.offsetWidth - 2 * pad - inset)}px`)
+      // The card's lower right corner shares its centre with the turn above the nav.
+      const pin = c.querySelector<HTMLElement>('.pin'), end = bend(next).y + next.R - PAD
+      pinned = !!pin && !wide && end - (pin.firstElementChild as HTMLElement).offsetHeight - 22 >= LEAST
+      // On the page itself, so the still picture of it keeps its layout after the tab has changed.
+      s.classList.toggle('pinned', pinned)
+      p.style.setProperty('--pin', `${end}px`)
+      p.style.setProperty('--panel-h', `${p.offsetHeight}px`)
+      // Moving by keyboard must not leave the focused row under the part that stays.
+      s.style.scrollPaddingTop = pinned ? `${end + 8}px` : ''
       blocks = [...c.querySelectorAll<HTMLElement>('[data-flow]')].map((el) => {
         const r = el.getBoundingClientRect()
         return { el, bottom: (r.bottom - cr.top) * ck, at: -1 }
@@ -90,7 +99,7 @@ export const Frame = ({ children }: { children: ReactNode }) => {
         <main className="scroller" ref={scroller} tabIndex={-1}>
           <div className="content" ref={content} key={tab}>{children}</div>
         </main>
-        {pocket.w > 0 && <PocketShape {...pocket} />}
+        {shape && <Outline {...shape} />}
       </div>
       <Nav ref={nav} />
     </>

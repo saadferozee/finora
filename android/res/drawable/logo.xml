@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo on the screen Android shows while the app starts: 96dp, as in index.html, in the 288dp that Android asks for. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="288dp" android:height="288dp" android:viewportWidth="864" android:viewportHeight="864">
+    <group android:translateX="176" android:translateY="176">
+        <path android:pathData="M176 112H336A64 64 0 0 1 400 176V196A48 48 0 0 1 352 244H324A64 64 0 0 0 260 308V352A48 48 0 0 1 212 400H176A64 64 0 0 1 112 336V176A64 64 0 0 1 176 112Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="112" android:startY="112" android:endX="314" android:endY="400"><item android:offset="0" android:color="#ff505053" /><item android:offset="1" android:color="#ff2c2c2f" /></gradient></aapt:attr></path>
+        <path android:pathData="M280 340a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="280" android:startY="280" android:endX="400" android:endY="400"><item android:offset="0" android:color="#fffbf6e6" /><item android:offset="0.55" android:color="#ffe2d8bb" /><item android:offset="1" android:color="#ffc9bc96" /></gradient></aapt:attr></path>
+    </group>
+</vector>

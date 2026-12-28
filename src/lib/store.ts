@@ -65,8 +65,8 @@ export const deleteWallet = (id: string) => {
   set({ ...data, wallets: data.wallets.filter((x) => x.id !== id) })
   write(db.del('wallets', id))
 }
-export const makeWallet = (kind: WalletKind, base: Poisha, name = ''): Wallet => ({
-  id: newId(), kind, name, base,
+export const makeWallet = (kind: WalletKind, base: Poisha, name = '', bank?: string): Wallet => ({
+  id: newId(), kind, name, base, ...(bank ? { bank } : {}),
   spendable: kind !== 'savings',
   order: Math.max(-1, ...data.wallets.map((w) => w.order)) + 1,
 })

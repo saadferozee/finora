@@ -6,20 +6,22 @@ import { WALLET, digits, t } from '../lib/i18n.ts'
 import { money, parseAmount } from '../lib/money.ts'
 import { buzz } from '../lib/ui.ts'
 import { isInstalled, platform } from '../lib/install.ts'
-import { WalletMark } from '../ui/bits.tsx'
-import { Bismillah } from '../ui/Bismillah.tsx'
+import { WalletMark, walletName } from '../ui/bits.tsx'
+import { BankPick } from '../ui/BankPick.tsx'
 import { Keypad } from '../ui/Keypad.tsx'
+import { Mark } from '../ui/Mark.tsx'
 import { FanCards } from './Home.tsx'
 import { InstallSteps } from './InstallSteps.tsx'
 import { Amount, DayGrid } from './Sheets.tsx'
 
 const KINDS = Object.keys(WALLET) as WalletKind[]
-type Step = 'hello' | 'install' | 'where' | 'much' | 'monthly'
+type Step = 'hello' | 'install' | 'where' | 'bank' | 'much' | 'monthly'
 
 export const Welcome = () => {
   const { settings: { lang } } = useData()
   const [step, setStep] = useState<Step>('hello')
   const [kinds, setKinds] = useState<WalletKind[]>(['cash', 'bkash'])
+  const [bank, setBank] = useState<{ name: string; bank?: string }>({ name: '' })
   const [bal, setBal] = useState<Partial<Record<WalletKind, string>>>({})
   const [on, setOn] = useState(0)
   const [monthly, setMonthly] = useState('')
@@ -32,7 +34,7 @@ export const Welcome = () => {
     setStep(platform() === 'ios' && !isInstalled() ? 'install' : 'where')
   }
   const finish = (m: Poisha) => {
-    for (const k of KINDS) if (kinds.includes(k)) saveWallet(makeWallet(k, parseAmount(bal[k] ?? '')))
+    for (const k of KINDS) if (kinds.includes(k)) saveWallet(makeWallet(k, parseAmount(bal[k] ?? ''), ...(k === 'bank' ? [bank.name, bank.bank] as const : [])))
     setSettings({ monthly: m, payday: m ? day : 1, onboarded: true, startedAt: Date.now() })
     void navigator.storage?.persist?.()
   }
@@ -40,7 +42,7 @@ export const Welcome = () => {
   if (step === 'hello') {
     return (
       <div className="welcome hello">
-        <Bismillah framed className="writes" />
+        <div className="brand"><Mark size={64} /><b>Finora</b></div>
         <div className="demo" aria-hidden="true">
           <FanCards lang={lang} items={(['cash', 'bkash', 'rocket', 'nagad', 'bank'] as const).map((kind) => ({ kind, name: '' }))} />
         </div>
@@ -64,7 +66,7 @@ export const Welcome = () => {
       </div>
     )
   }
-  const n = step === 'where' ? 1 : step === 'much' ? 2 : 3
+  const n = step === 'where' || step === 'bank' ? 1 : step === 'much' ? 2 : 3
   const top = (title: string, sub: string) => (
     <div>
       <p className="step-n">{t(lang, 'stepOf', { a: digits(n, lang), b: digits(3, lang) })}</p>
@@ -80,12 +82,21 @@ export const Welcome = () => {
             const sel = kinds.includes(k)
             return (
               <button key={k} className={`kind pearl k-${k}`} aria-pressed={sel} onClick={() => { buzz(); setKinds(sel ? kinds.filter((x) => x !== k) : KINDS.filter((x) => x === k || kinds.includes(x))) }}>
-                <WalletMark kind={k} size={20} /><b>{WALLET[k][lang]}</b><i>{sel && <Check size={15} strokeWidth={2.6} aria-hidden="true" />}</i>
+                <WalletMark w={{ kind: k }} size={20} /><b>{WALLET[k][lang]}</b><i>{sel && <Check size={15} strokeWidth={2.6} aria-hidden="true" />}</i>
               </button>
             )
           })}
         </div>
-        <button className="pill dark big" disabled={!kinds.length} onClick={() => { setOn(0); setStep('much') }}>{t(lang, 'continue')}</button>
+        <button className="pill dark big" disabled={!kinds.length} onClick={() => { setOn(0); setStep(kinds.includes('bank') ? 'bank' : 'much') }}>{t(lang, 'continue')}</button>
+      </div>
+    )
+  }
+  if (step === 'bank') {
+    return (
+      <div className="welcome" key="bank">
+        <div><p className="step-n">{t(lang, 'stepOf', { a: digits(n, lang), b: digits(3, lang) })}</p><h1 className="h">{t(lang, 'bankName')}</h1></div>
+        <BankPick pick={(b) => { setBank(b); setStep('much') }} />
+        <button className="pill ghost" onClick={() => { setBank({ name: '' }); setStep('much') }}>{t(lang, 'skip')}</button>
       </div>
     )
   }
@@ -98,7 +109,7 @@ export const Welcome = () => {
         <div className="bal-list">
           {kinds.map((k, i) => (
             <button key={k} className={`bal pearl k-${k}`} aria-pressed={i === on} onClick={() => setOn(i)}>
-              <WalletMark kind={k} size={17} /><b>{WALLET[k][lang]}</b><span>{money(parseAmount(bal[k] ?? ''), lang)}</span>
+              <WalletMark w={k === 'bank' ? { kind: k, ...bank } : { kind: k }} size={17} /><b>{walletName(k === 'bank' ? { kind: k, ...bank } : { kind: k, name: '' }, lang)}</b><span>{money(parseAmount(bal[k] ?? ''), lang)}</span>
             </button>
           ))}
         </div>

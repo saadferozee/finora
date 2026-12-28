@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/instrument-sans/wght.css'
 import '@fontsource-variable/anek-bangla/wght.css'
@@ -9,27 +10,33 @@ import { openSheet, toast } from './lib/ui.ts'
 import { watchTaps } from './lib/motion.ts'
 import { native } from './lib/native.ts'
 import { watchInstall } from './lib/install.ts'
+import { fitScreen } from './lib/screen.ts'
+import { launch } from './lib/launch.ts'
 import { t } from './lib/i18n.ts'
 
 watchInstall()
 watchTaps()
+fitScreen()
 
-/** Opened from the icon's long-press menu, or by sharing an SMS to Finora (Android). */
-const handleLaunch = () => {
+/** Opened from the icon's long-press menu, or by sharing an SMS to Finora (Android). True if that opened a card. */
+const openCard = () => {
+  if (!location.search) return false
   const q = new URLSearchParams(location.search)
-  if (!q.size) return
   history.replaceState(null, '', location.pathname)
-  if (!getData().settings.onboarded) return
+  if (!getData().settings.onboarded) return false
   const shared = q.get('text') ?? q.get('title')
   if (shared) openSheet({ k: 'add', sms: shared })
   else if (q.get('do') === 'add') openSheet({ k: 'add' })
+  else return false
+  return true
 }
 
 const start = async () => {
   try { await load() }
   catch (e) { console.error(e); toast({ text: t(getData().settings.lang, 'saveFailed'), tone: 'bad' }) }
-  createRoot(document.getElementById('root')!).render(<App />)
-  handleLaunch()
+  const root = createRoot(document.getElementById('root')!)
+  flushSync(() => root.render(<App />))
+  void launch(openCard())
 }
 void start()
 

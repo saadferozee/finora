@@ -10,8 +10,11 @@ const en = {
   leftToday: 'Left for today', overToday: 'Over for today', spentToday: 'Spent {x}',
   perDay: '{x} a day', nextPay: '{n} days to go', nextPay1: 'Last day', stGood: 'Good', stEasy: 'Go easy', stOver: 'Over',
   noMoneyYet: 'Add your balances to see this',
+  week: 'Last 7 days', noBills: 'bills left out', wkLess: '{x} less than the week before', wkMore: '{x} more than the week before', wkSame: 'Same as the week before',
+  flow: 'Money flow', fHad: 'From before', fBorrowed: 'Borrowed', fFromAside: 'From savings', fOther: 'Other',
+  fDaily: 'Spending', fLent: 'Lent', fLeft: 'Left now',
   overCalm: "Tomorrow's share is {x}",
-  oneTap: 'One tap', oneTapSub: 'Tap to log it', oneTapNew: 'What did you spend on?',
+  spentOn: 'What did you spend on?',
   todayList: 'Logged today', nothingYet: 'Nothing logged today', nothingYetSub: 'Bought something? Tap the + button.',
   seeAll: 'See the month',
   salaryQ: 'Did {x} arrive?', salarySub: 'Your monthly money was due {d}.', yesAdd: 'Yes, add it', notYet: 'Not yet',
@@ -50,7 +53,7 @@ const en = {
   // Wallets
   allMoney: 'All your money', daily: 'For daily use', aside: 'Kept aside', addWallet: 'Add wallet', moveMoney: 'Move money',
   balance: 'Balance', setBal: 'Balance right now', countIn: 'Use for daily spending', countInSub: "Turn off for savings you don't want to touch.",
-  name: 'Name', bankName: 'Which bank?', otherBank: 'Other bank', delWallet: 'Delete wallet', delSure: 'Tap again to delete',
+  name: 'Name', bankName: 'Which bank?', otherBank: 'Other bank', bankSearch: 'Search or type your bank', bankUse: 'Use "{x}"', delWallet: 'Delete wallet', delSure: 'Tap again to delete',
   noWallets: 'No wallets yet', noWalletsSub: 'Add cash or bKash to begin.', gone: 'Deleted wallet', done: 'Done', recent: 'Recent',
   balSaved: '{x} updated',
 
@@ -82,7 +85,7 @@ const en = {
   tryHere: 'Just try it here',
 
   // Welcome
-  welcome: 'Money, without the headache', welcomeSub: 'Know what you can spend today. Logging takes one tap.',
+  welcome: 'Money, without the headache', welcomeSub: 'Know what you can spend today. Logging takes seconds.',
   whereMoney: 'Where do you keep money?', whereMoneySub: 'Tap all that apply.', howMuch: 'How much is there now?', howMuchSub: 'A close guess is fine.',
   monthlyTitle: 'What comes in every month?', monthlySub2: 'Salary, pocket money or tuition. It sets your daily share.',
   continue: 'Continue', skip: 'Skip', start: 'Start', stepOf: 'Step {a} of {b}',
@@ -96,8 +99,11 @@ const bn: Record<Key, string> = {
   leftToday: 'আজ খরচ করা যাবে', overToday: 'আজ বেশি খরচ', spentToday: 'খরচ {x}',
   perDay: 'দিনে {x}', nextPay: 'আর {n} দিন', nextPay1: 'শেষ দিন', stGood: 'ঠিক আছে', stEasy: 'বুঝে খরচ', stOver: 'বেশি',
   noMoneyYet: 'ব্যালেন্স দিলে এখানে হিসাব আসবে',
+  week: 'শেষ ৭ দিন', noBills: 'বিল বাদে', wkLess: 'আগের সপ্তাহের চেয়ে {x} কম', wkMore: 'আগের সপ্তাহের চেয়ে {x} বেশি', wkSame: 'আগের সপ্তাহের সমান',
+  flow: 'টাকার আসা-যাওয়া', fHad: 'আগে ছিল', fBorrowed: 'ধার নেওয়া', fFromAside: 'জমানো থেকে', fOther: 'অন্যান্য',
+  fDaily: 'খরচ', fLent: 'ধার দেওয়া', fLeft: 'এখন আছে',
   overCalm: 'কাল খরচ করা যাবে {x}',
-  oneTap: 'এক ট্যাপ', oneTapSub: 'ট্যাপ করলেই লেখা হবে', oneTapNew: 'কীসে খরচ হলো?',
+  spentOn: 'কীসে খরচ হলো?',
   todayList: 'আজকের হিসাব', nothingYet: 'আজ কিছু লেখা হয়নি', nothingYetSub: 'কিছু কিনেছ? + বাটনে ট্যাপ করো।',
   seeAll: 'পুরো মাস দেখো',
   salaryQ: '{x} এসেছে?', salarySub: 'মাসের টাকা আসার কথা ছিল {d}।', yesAdd: 'হ্যাঁ, এসেছে', notYet: 'এখনো না',
@@ -132,7 +138,7 @@ const bn: Record<Key, string> = {
 
   allMoney: 'সব মিলিয়ে আছে', daily: 'রোজকার খরচের', aside: 'আলাদা রাখা', addWallet: 'ওয়ালেট যোগ', moveMoney: 'টাকা সরাও',
   balance: 'ব্যালেন্স', setBal: 'এখন কত আছে', countIn: 'রোজকার খরচে ধরো', countInSub: 'যে জমানো টাকায় হাত দিতে চাও না, সেটা বন্ধ রাখো।',
-  name: 'নাম', bankName: 'কোন ব্যাংক?', otherBank: 'অন্য ব্যাংক', delWallet: 'ওয়ালেট মুছো', delSure: 'মুছতে আবার ট্যাপ করো',
+  name: 'নাম', bankName: 'কোন ব্যাংক?', otherBank: 'অন্য ব্যাংক', bankSearch: 'খোঁজো বা ব্যাংকের নাম লেখো', bankUse: '“{x}” নাও', delWallet: 'ওয়ালেট মুছো', delSure: 'মুছতে আবার ট্যাপ করো',
   noWallets: 'কোনো ওয়ালেট নেই', noWalletsSub: 'ক্যাশ বা bKash দিয়ে শুরু করো।', gone: 'মোছা ওয়ালেট', done: 'হয়েছে', recent: 'সাম্প্রতিক',
   balSaved: '{x} আপডেট হয়েছে',
 
@@ -159,7 +165,7 @@ const bn: Record<Key, string> = {
   inapp: 'তুমি অন্য অ্যাপের ভেতরে আছ', inappSub: 'ইনস্টল করতে {b}-এ খোলো। ⋯ বা ⋮ থেকে “Open in browser” বেছে নাও।',
   tryHere: 'এখানেই দেখি',
 
-  welcome: 'টাকার হিসাব, ঝামেলা ছাড়া', welcomeSub: 'আজ কত খরচ করা যাবে, এক নজরে। লেখা যায় এক ট্যাপে।',
+  welcome: 'টাকার হিসাব, ঝামেলা ছাড়া', welcomeSub: 'আজ কত খরচ করা যাবে, এক নজরে। লিখতে লাগে কয়েক সেকেন্ড।',
   whereMoney: 'টাকা কোথায় রাখো?', whereMoneySub: 'যেগুলো আছে সব ট্যাপ করো।', howMuch: 'এখন কোথায় কত আছে?', howMuchSub: 'কাছাকাছি হলেও চলবে।',
   monthlyTitle: 'মাসে কত টাকা আসে?', monthlySub2: 'বেতন, হাতখরচ বা টিউশনি। এটা দিয়ে দিনের ভাগ হবে।',
   continue: 'এগিয়ে যাও', skip: 'পরে দেবো', start: 'শুরু করি', stepOf: 'ধাপ {a}/{b}',
@@ -186,7 +192,6 @@ export const BILL: Record<Exclude<BillKind, 'custom'>, Record<Lang, string>> = {
   rent: { en: 'Rent', bn: 'ভাড়া' }, wifi: { en: 'WiFi', bn: 'ওয়াইফাই' }, mess: { en: 'Mess', bn: 'মেস' }, electricity: { en: 'Electricity', bn: 'বিদ্যুৎ' },
   dps: { en: 'DPS', bn: 'ডিপিএস' }, fees: { en: 'Study fees', bn: 'পড়ার ফি' }, subscription: { en: 'Subscription', bn: 'সাবস্ক্রিপশন' }, home: { en: 'Send home', bn: 'বাড়িতে পাঠাই' },
 }
-export const BANKS = ['BRAC Bank', 'DBBL', 'City Bank', 'EBL', 'Islami Bank', 'Prime Bank', 'Sonali Bank', 'Pubali Bank', 'MTB', 'UCB']
 
 const loc = (lang: Lang) => (lang === 'bn' ? 'bn-BD' : 'en-GB')
 export const fmtDate = (ms: number, lang: Lang, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(loc(lang), opts).format(ms)

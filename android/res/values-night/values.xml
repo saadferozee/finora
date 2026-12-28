@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="shell">#14110e</color>
+    <!-- The dark parent tells the page that the phone is dark. The logo screen stays light, because the app does too until its look is changed. -->
     <style name="App" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/shell</item>
         <item name="android:colorAccent">#f7e6c4</item>
+        <item name="android:windowBackground">@drawable/launch</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">@color/shell</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo</item>
     </style>
+    <style name="Auto" parent="Dark" />
 </resources>
