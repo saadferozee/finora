@@ -27,9 +27,13 @@ npm run test:browser -- webkit
 
 "note" lines list shortened text and are not failures. The checks are in `tests/browser/`.
 
-## Put it online
+## The website
 
-Phones only install apps from an `https://` address. `dist/` is plain files, so any static host works. Quickest: run `npm run build`, then drop the `dist` folder on [app.netlify.com/drop](https://app.netlify.com/drop). Cloudflare Pages, Vercel and GitHub Pages also work (build command `npm run build`, output folder `dist`).
+Live at <https://saadferozee.github.io/finora/>, on GitHub Pages. Every push to `main` that changes the app runs the unit tests, builds, and publishes (`.github/workflows/website.yml`). If a test fails, the old version stays up. Changes to docs or `android/` alone don't publish. Run `npm run test:browser` yourself before pushing, because the workflow doesn't.
+
+`dist/` is plain files with relative paths, so any other static host works too.
+
+All `saadferozee.github.io` sites count as one address to the browser, so other projects there could read or clear Finora's stored entries. Don't publish code you don't trust there. A separate domain would remove this.
 
 Keep the same address once people use it. Entries are stored per address, so moving to a new one starts empty (use Back up and Restore to carry them over).
 
@@ -64,7 +68,7 @@ The last two are under the [Android SDK licence](https://developer.android.com/s
 
 ## iPhone
 
-An HTML file saved on an iPhone does not work: opening it from Files shows a preview that doesn't run the app. Use Safari's Add to Home Screen from an `https://` address (see "Put it online"). After that first visit the app is stored on the phone and works offline.
+An HTML file saved on an iPhone does not work: opening it from Files shows a preview that doesn't run the app. Use Safari's Add to Home Screen from an `https://` address (see "The website"). After that first visit the app is stored on the phone and works offline.
 
 ## Motion and layout
 

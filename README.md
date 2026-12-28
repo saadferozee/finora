@@ -5,8 +5,8 @@
 <p align="center"><b>Money, without the headache.</b><br>
 A money tracker for young Bangladesh. It opens on one number: what you can spend today.</p>
 
-<p align="center"><a href="https://github.com/saadferozee/finora/releases/latest"><b>Download for Android</b></a><br>
-<sub>Early version, free to try. Android 8 or newer.</sub></p>
+<p align="center"><a href="https://github.com/saadferozee/finora/releases/latest"><b>Download for Android</b></a> &nbsp;·&nbsp; <a href="https://saadferozee.github.io/finora/"><b>Open on iPhone or computer</b></a><br>
+<sub>Early version, free to try. Android 8 or newer. On iPhone, open it in Safari.</sub></p>
 
 ![Finora's home screen in light and dark, and an expense filled in from a bKash SMS](docs/images/hero.jpg)
 
@@ -23,7 +23,7 @@ A money tracker for young Bangladesh. It opens on one number: what you can spend
 | **Runs on** | Android, iPhone and computers |
 | **Works offline** | Yes |
 | **Account needed** | No |
-| **Stage** | Version 1.0.0 is out as an early Android download. There has been no public launch yet. |
+| **Stage** | Version 1.0.0 is out early, as an Android download and a website. There has been no public launch yet. |
 
 ## The problem
 
@@ -160,8 +160,8 @@ Please check copy against this list before it goes out.
 | Device | How | Ready? |
 |---|---|---|
 | **Android** | [Download the app file (APK)](https://github.com/saadferozee/finora/releases/latest), open it and tap **Install** | Yes. Needs Android 8 or newer. |
-| **iPhone** | Open the website in Safari, then **Add to Home Screen** | Once the website is online |
-| **Computer** | Open the website | Once the website is online |
+| **iPhone** | Open [the website](https://saadferozee.github.io/finora/) in Safari, tap **Share**, then **Add to Home Screen**. Do this before adding any entries. | Yes |
+| **Computer** | Open [the website](https://saadferozee.github.io/finora/) | Yes |
 
 Finora isn't in the Play Store or App Store. For launch material, plan on a link or QR code rather than store badges.
 
@@ -173,11 +173,11 @@ Finora isn't in the Play Store or App Store. For launch material, plan on a link
 
 - Every feature on this page
 - English and Bangla, light and dark, phone and computer layouts
+- The website is online
 - Automated checks across eight screen sizes, plus a run-through on a simulated Android 14 phone
 
 **Before launch**
 
-- Put the website online
 - Try it on real Android phones and iPhones
 - Have native readers review the Bangla
 - Test SMS reading with real messages, above all from Rocket and Upay
