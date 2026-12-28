@@ -130,7 +130,7 @@ Three short steps: where you keep your money, how much is there, and what comes 
 
 ## Still early
 
-This is version 1.1.0. It was tested in the engines behind Chrome and Safari and on a simulated Android phone, but not on many real phones yet. If something looks off on yours, [tell us](https://github.com/saadferozee/finora/issues). A screenshot helps a lot. Tap the eye first, so your balance stays yours.
+This is version 1.1.0. It was tested in the engines behind Chrome and Safari and on a simulated Android phone, but not on real phones yet. If something looks off on yours, [tell us](https://github.com/saadferozee/finora/issues). A screenshot helps a lot. Tap the eye first, so your balance stays yours.
 
 Want to write about Finora or promote it? See the [marketing notes](docs/MARKETING.md). Want to build on it? See the [developer notes](docs/DEVELOPMENT.md).
 
