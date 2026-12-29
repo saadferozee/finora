@@ -15,6 +15,10 @@ const cases: [string, string, Partial<SmsResult> | null][] = [
     { type: 'expense', provider: 'bkash', amount: 5000, category: 'recharge' }],
   ['bKash send money', 'Send Money Tk 500.00 to 01912000077 successful. Ref rent. Fee Tk 5.00. Balance Tk 679.56. TrxID QW12ER34TY at 01/12/2026 09:05',
     { type: 'expense', provider: 'bkash', amount: 50000, fee: 500, balance: 67956, party: '01912000077' }],
+  ['bKash received, with a long reference', 'You have received Tk 2,000.00 from 01800000002. Ref rentmoney. Fee Tk 0.00. Balance Tk 2,500.00. TrxID AB12CD34EF at 12/10/2026 13:45',
+    { type: 'income', amount: 200000, trx: 'AB12CD34EF' }],
+  ['the amount right after "Recharge" is not a charge', 'Mobile Recharge Tk 50.00 to 01700000001 successful. Balance Tk 450.00. TrxID AB12CD34EF',
+    { type: 'expense', amount: 5000, fee: undefined, balance: 45000, category: 'recharge' }],
   ['bKash cash out', 'Cash Out Tk 1,000.00 to 01712000099 successful. Fee Tk 18.50. Balance Tk 2,345.00. TrxID ST34UV56WX',
     { type: 'transfer', dir: 'out', provider: 'bkash', amount: 100000, fee: 1850, balance: 234500 }],
   ['bKash cash in', 'Cash In Tk 2,000.00 from 01812000088 successful. Fee Tk 0.00. Balance Tk 4,345.00. TrxID YZ78AB90CD',
@@ -58,7 +62,13 @@ const cases: [string, string, Partial<SmsResult> | null][] = [
   ['AMEX purchase', 'BDT 1,816.00 purchased at PIZZA BURG on 25-Oct-26. CARD NO: 376***010. Bal BDT 780,554.82.',
     { type: 'expense', provider: 'bank', amount: 181600, category: 'food', balance: 78055482 }],
   ['AIBL debit', 'Your A/C 100200****300 has been Debited by BDT 2,750.00 on 12-OCT-26. Ref: FT26285ABCD. Balance: BDT 45,678.90',
-    { type: 'expense', provider: 'bank', amount: 275000, balance: 4567890 }],
+    { type: 'expense', provider: 'bank', amount: 275000, trx: 'FT26285ABCD', balance: 4567890 }],
+  ['a bank about Nagad is the bank', 'Your A/C 123***456 is debited BDT 500.00 for Nagad Add Money on 12-Oct-26. Balance BDT 4,500.00',
+    { type: 'expense', provider: 'bank', amount: 50000, balance: 450000, party: 'Nagad Add Money' }],
+  ['a bank about bKash, with an ID', 'Dear Customer, your A/C ***1234 debited (bKash Add Money) by Tk1,000.00 on 12-Oct-26 10:22:11. C/B Tk12,345.67. TrxID AB12CD34EF',
+    { type: 'expense', provider: 'bank', amount: 100000, balance: 1234567 }],
+  ['Upay about its own account', 'Your upay A/C 01712000099 has been credited by Tk 200.00 from 01812000088. Balance Tk 750.00. TxnID UP12CD34EF',
+    { type: 'income', provider: 'upay', amount: 20000, balance: 75000 }],
 
   ['OTP is ignored', 'Your Nagad verification code is 482910. It expires in 2 minutes.', null],
   ['bank OTP is ignored', 'Your EBL OTP is 123456 for Tk 500.00. Do not share it with anyone.', null],
@@ -77,6 +87,24 @@ for (const [name, text, want] of cases) {
     for (const [k, v] of Object.entries(want)) assert.deepEqual(got[k as keyof SmsResult], v, k)
   })
 }
+
+test('an SMS without an ID still gets a mark of its own', () => {
+  const trx = (text: string) => parseSms(text, NOW)?.trx
+  const a = 'AC 101***111 is debited with BDT 2,000.00 NPSB Fund Transfer to 1234****5678. Balance is BDT 98,765.43'
+  assert.match(trx(a)!, /^SMS[0-9A-Z]+$/)
+  assert.equal(trx(a), trx('  ' + a.replace(/ /g, '  ') + '\n'))
+  assert.notEqual(trx(a), trx(a.replace('98,765.43', '96,765.43')))
+  // Two payments of the same amount can look alike, if there is no balance and no time.
+  assert.equal(trx('Payment of Tk 50.00 to KFC is successful.'), undefined)
+})
+
+test('until: the exact time, or the end of the day if there is only a date', () => {
+  const until = (text: string) => parseSms(text, NOW)?.until
+  assert.equal(until('Cash Out Tk 1,000.00 to 01712000099 successful. TrxID ST34UV56WX at 12/10/2026 13:45'), new Date(2026, 9, 12, 13, 45).getTime())
+  assert.equal(until('Dear Customer, your A/C ***1234 credited (Fund Transfer) by Tk1,00,000.00 on 14-Oct-26. C/B Tk1,10,295.17'), new Date(2026, 9, 15).getTime())
+  assert.equal(until('Dear Customer, your A/C ***1234 credited (Fund Transfer) by Tk1,00,000.00 on 27-Dec-26. C/B Tk1,10,295.17'), NOW)
+  assert.equal(until('Payment Tk 300.00 to SHOPNO successful. Balance Tk 1,234.56. TrxID AB12CD34EF'), undefined)
+})
 
 test('a date in the future is not trusted', () => {
   const got = parseSms('Cash Out Tk 1,000.00 to 01712000099 successful. TrxID ST34UV56WX at 12/10/2027 13:45', NOW)

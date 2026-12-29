@@ -17,7 +17,7 @@ export const Dhar = () => {
   return (
     <>
       <Flow className="head"><div><h1>{t(lang, 'dhar')}</h1><p>{open.length ? `${t(lang, get >= owe ? 'youGet' : 'youOwe')} ${m(Math.abs(get - owe))}` : t(lang, 'noDhar')}</p></div></Flow>
-      <Flow><Split a={get} b={owe} aLabel={t(lang, 'youGet')} bLabel={t(lang, 'youOwe')} /></Flow>
+      <Flow><Split a={get} b={owe} aLabel={t(lang, 'youGet')} bLabel={t(lang, 'youOwe')} gold="a" /></Flow>
       <Flow className="btns">
         <button className="pill dark" onClick={() => openSheet({ k: 'dhar', dir: 'out' })}><ArrowUpRight size={16} aria-hidden="true" />{t(lang, 'gave')}</button>
         <button className="pill" onClick={() => openSheet({ k: 'dhar', dir: 'in' })}><ArrowDownLeft size={16} aria-hidden="true" />{t(lang, 'took')}</button>

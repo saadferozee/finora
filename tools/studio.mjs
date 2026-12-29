@@ -4,10 +4,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { outline } from '../src/lib/shape.ts'
+import { MARK, outline } from '../src/lib/shape.ts'
 
 export const root = fileURLToPath(new URL('..', import.meta.url))
-export const { seed, NOW } = createRequire(import.meta.url)('../tests/browser/lib.cjs')
+export const { seed, NOW, NAV } = createRequire(import.meta.url)('../tests/browser/lib.cjs')
 /** An iPhone 16: its screen, the strip behind the clock and the corner. */
 export const W = 393, H = 852, TOP = 59, CORNER = 55
 const PORT = 4189, HOME = `http://localhost:${PORT}/`
@@ -59,7 +59,7 @@ export const statusBar = '<div class="bar"><span>6:00</span><b></b><svg width="2
 /** The app's own shape: a page with a pocket in its corner, and the + button in there. */
 export const paged = (w, h, inside, pocket = 176) => {
   const gap = 18, d = pocket - gap
-  return `<div class="abs board" style="inset:0;clip-path:path('${outline({ W: w, H: h, R: 64, w: pocket, h: pocket, r: d / 2 + gap })}')">${inside}</div>
+  return `<div class="abs board" style="inset:0;clip-path:path('${outline({ ...MARK, W: w, H: h, x: d / 2, y: d / 2, r: d / 2 + gap, w: pocket, q: 64 })}')">${inside}</div>
     <div class="abs coin" style="right:0;bottom:0;width:${d}px;height:${d}px;box-shadow:inset 0 0 0 1.5px rgb(255 255 255/.8)"><svg width="${d * 0.4}" viewBox="0 0 24 24" fill="none" stroke="#1a1a1c" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>`
 }
 

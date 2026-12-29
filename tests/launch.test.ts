@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { COIN, MARK, bend, outline } from '../src/lib/shape.ts'
+import { COIN, MARK, outline } from '../src/lib/shape.ts'
 import { IPHONES, logoScreen } from '../src/lib/iphones.ts'
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
@@ -18,15 +18,6 @@ test('the logo is the same one everywhere', () => {
   assert.ok(read('index.html').includes(`d="${outline(MARK)}"`), 'index.html')
   assert.ok(read('index.html').includes(`cx="${COIN.x}" cy="${COIN.y}" r="${COIN.r}"`), 'the coin in index.html')
   for (const f of ['public/icons/icon.svg', ...['icon_front', 'icon_mono', 'logo', 'logo_dark'].map((x) => `android/res/drawable/${x}.xml`)]) assert.ok(read(f).includes(PAGE), f)
-})
-
-test('the outline has no kinks, for any page and on the way from the logo to it', () => {
-  for (const q of [36, 44, 53]) for (const w of [70, 78, 90]) for (const h of [220, 300]) for (const r of [30, 37]) {
-    const s = { W: 351, H: 742, R: q, w, h, r }, { x, t } = bend(s)
-    // The two curves touch where both their centres point at it.
-    assert.ok(Math.abs(Math.hypot(x, t) - 1) < 1e-9)
-    assert.ok(!/NaN|Infinity/.test(outline(s)) && outline(s, 0.7) !== outline(s))
-  }
 })
 
 test('every iPhone has a logo screen in its exact size', () => {

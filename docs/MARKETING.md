@@ -4,7 +4,7 @@ For whoever writes about Finora, sells it or makes ads for it. The [README](../R
 
 ## In one breath
 
-Finora is a money tracker for students and first-jobbers in Bangladesh. It opens on one number: what you can spend today. It works offline, needs no account, and everything stays on the phone.
+Finora is a money tracker for students and first-jobbers in Bangladesh. It opens on one number: what you can spend today. It works offline, needs no account, and everything stays on the phone. It is owned by Saad Ferozee.
 
 ## The problem
 
@@ -70,7 +70,7 @@ Please check copy against this list before it goes out.
 
 **Typefaces:** Instrument Sans for English, Anek Bangla for Bangla, Newsreader on the cards. All three are free to use commercially.
 
-**Bismillah:** the README begins with it, in square Kufic script. It isn't in the app. Please treat it with respect: don't crop, stretch, recolour or place text over it, and don't use it in ads.
+**Bismillah:** the README begins with it, in one wide line of square Kufic script. It isn't in the app. Please treat it with respect: don't crop, stretch, recolour or place text over it, and don't use it in ads.
 
 ## Message ideas
 

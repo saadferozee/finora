@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 127" width="296" height="254" role="img" aria-label="بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ">
-  <!-- Sacred text in square Kufic. Do not edit the paths by hand. -->
-  <defs><linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="-8.628" y1="48.93" x2="156.628" y2="78.07"><stop stop-color="#7d8562"/><stop offset=".48" stop-color="#a08a4a"/><stop offset="1" stop-color="#d9832b"/></linearGradient></defs>
-  <rect width="148" height="127" rx="5" fill="url(#edge)"/>
-  <rect x="5" y="5" width="138" height="117" fill="#12100d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 386 64" width="772" height="128" role="img" aria-label="بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ">
+  <!-- Sacred text in square Kufic, in one line. It is read from right to left. Do not edit the paths by hand. -->
+  <defs><linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="0.35" y1="-1.97" x2="385.65" y2="65.97"><stop stop-color="#7d8562"/><stop offset=".48" stop-color="#a08a4a"/><stop offset="1" stop-color="#d9832b"/></linearGradient></defs>
+  <rect width="386" height="64" rx="5" fill="url(#edge)"/>
+  <rect x="5" y="5" width="376" height="54" fill="#12100d"/>
   <g transform="translate(18 18) scale(3.5)" fill="#fdf9f0" fill-rule="evenodd">
-    <path d="M0 0H5V6H6V0H8V6H9V0H11V8H0V3H3V2H0ZM12 0H14V8H12ZM15 0H20V3H21V0H23V3H24V0H26V3H27V0H29V3H30V0H32V5H17V6H29V8H15ZM18 2H17V3H18ZM3 5H2V6H3ZM30 6H32V8H30Z"/>
-    <path transform="translate(0 9)" d="M0 0H5V2H2V6H6V0H8V3H9V0H14V3H21V2H15V0H26V2H23V5H8V8H0ZM27 0H29V8H9V6H24V3H26V6H27ZM30 0H32V8H30ZM12 2H11V3H12ZM3 3H5V5H3Z"/>
-    <path transform="translate(0 18)" d="M0 0H8V3H9V0H11V3H21V2H12V0H26V2H23V5H3V2H2V6H5V8H0ZM27 0H29V8H12V6H24V3H26V6H27ZM30 0H32V8H30ZM6 2H5V3H6ZM6 6H8V8H6ZM9 6H11V8H9Z"/>
+    <path transform="translate(68 0)" d="M0 0H5V6H6V0H8V6H9V0H11V8H0V3H3V2H0ZM12 0H14V8H12ZM15 0H20V3H21V0H23V3H24V0H26V3H27V0H29V3H30V0H32V5H17V6H29V8H15ZM18 2H17V3H18ZM3 5H2V6H3ZM30 6H32V8H30Z"/>
+    <path transform="translate(34 0)" d="M0 0H5V2H2V6H6V0H8V3H9V0H14V3H21V2H15V0H26V2H23V5H8V8H0ZM27 0H29V8H9V6H24V3H26V6H27ZM30 0H32V8H30ZM12 2H11V3H12ZM3 3H5V5H3Z"/>
+    <path d="M0 0H8V3H9V0H11V3H21V2H12V0H26V2H23V5H3V2H2V6H5V8H0ZM27 0H29V8H12V6H24V3H26V6H27ZM30 0H32V8H30ZM6 2H5V3H6ZM6 6H8V8H6ZM9 6H11V8H9Z"/>
   </g>
 </svg>

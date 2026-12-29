@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { CalendarDays, ClipboardPaste, PenLine, Trash2 } from 'lucide-react'
-import type { Category, ExpenseCategory, IncomeCategory, Txn, Wallet } from '../lib/types.ts'
+import type { Category, ExpenseCategory, IncomeCategory, Txn, Wallet, WalletKind } from '../lib/types.ts'
 import { deleteTxn, deleteWallet, getData, makeWallet, newId, saveTxn, saveWallet, setBalance, useData } from '../lib/store.ts'
-import { balances, effect } from '../lib/plan.ts'
+import { balanceBySms, balances } from '../lib/plan.ts'
 import { THIN, amountText, money, parseAmount, toBnDigits, typed } from '../lib/money.ts'
 import { CATEGORY, WALLET, t, type Key } from '../lib/i18n.ts'
 import { native } from '../lib/native.ts'
 import { parseSms, type SmsResult } from '../lib/sms.ts'
 import { dayKey } from '../lib/dates.ts'
 import { buzz, closeSheet, openSheet, toast, type SheetView } from '../lib/ui.ts'
-import { CatIcon, EXPENSES, INCOMES, billName, dayName, txnTitle, walletName } from '../ui/bits.tsx'
+import { CatIcon, EXPENSES, INCOMES, NoWallets, billName, dayName, txnTitle, useMoney, walletName } from '../ui/bits.tsx'
 import { Seg } from '../ui/Seg.tsx'
 import { WalletPick } from '../ui/WalletPick.tsx'
 import { Keypad } from '../ui/Keypad.tsx'
@@ -31,6 +31,7 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
   const [drafts, setDrafts] = useState<Wallet[]>([])
   const wallets = [...saved, ...drafts]
   const { lang } = settings
+  const m = useMoney()
   const e = view.edit
   const bill = bills.find((b) => b.id === view.billId)
   const spendFrom = wallets.find((w) => w.id === settings.lastWalletId) ?? wallets.find((w) => w.spendable) ?? wallets[0]
@@ -45,7 +46,7 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
   const [note, setNote] = useState(e?.note ?? '')
   const [noteOpen, setNoteOpen] = useState(!!e?.note)
   const [at, setAt] = useState<number | undefined>(e?.at)
-  const [sms, setSms] = useState<{ trx?: string; walletId: string; balance?: number } | null>(null)
+  const [sms, setSms] = useState<{ trx?: string; kind: WalletKind; into: boolean; balance?: number; until?: number } | null>(null)
   const [paste, setPaste] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
 
@@ -55,8 +56,8 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
   const catOk = cat && (list as string[]).includes(cat) ? cat : undefined
 
   const save = (chosen = catOk) => {
-    if (!value) return
-    const { txns } = getData()
+    if (!value || !walletId) return
+    const before = getData()
     const billId = e?.type === 'expense' ? e.billId : bill?.id
     const base = {
       id: e?.id ?? newId(), amount: value, walletId, at: at ?? Date.now(),
@@ -66,28 +67,25 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
     const txn: Txn = mode === 'transfer' ? { ...base, type: 'transfer', toWalletId: toId }
       : mode === 'income' ? { ...base, type: 'income', category: (chosen ?? 'otherIn') as IncomeCategory }
       : { ...base, type: 'expense', category: (chosen ?? 'other') as ExpenseCategory, ...(chosen === 'bills' && billId ? { billId } : {}) }
-    const before = getData().wallets
     const made = drafts.filter((w) => w.id === walletId || (moving && w.id === toId))
     made.forEach(saveWallet)
     saveTxn(txn)
     buzz(14)
 
-    // The SMS states the real balance. Trust it, but only if nothing newer is logged.
+    // The SMS is about the wallet chosen now, which may not be the one first guessed.
+    const about = sms && wallets.find((w) => w.id === (moving && sms.into ? toId : walletId) && w.kind === sms.kind)
     let text = t(lang, 'saved', { x: mode === 'transfer' ? money(value, lang) : `${txnTitle(txn, wallets, bills, lang)} ${money(value, lang)}` })
-    let resync = false
-    if (sms?.balance !== undefined && !txns.some((x) => x.at > txn.at && effect(x, sms.walletId) !== 0)) {
-      resync = balances(getData()).get(sms.walletId) !== sms.balance
-      if (resync) {
-        setBalance(sms.walletId, sms.balance)
-        text = t(lang, 'savedSync', { x: money(value, lang), w: walletName(wallets.find((w) => w.id === sms.walletId), lang), b: money(sms.balance, lang) })
-      }
+    const real = about && balanceBySms(before, about, txn.at, sms)
+    if (real) {
+      if (real.balance === sms.balance && balances(getData()).get(about.id) !== real.balance) text = t(lang, 'savedSync', { x: money(value, lang), w: walletName(about, lang), b: m(real.balance) })
+      setBalance(about.id, real.balance, real.known)
     }
     closeSheet()
     if (e) return toast({ text: t(lang, 'updated'), undo: () => saveTxn(e) })
     toast({ text, undo: () => {
       deleteTxn(txn.id)
       made.forEach((w) => deleteWallet(w.id))
-      if (resync) before.forEach((w) => { if (w.id === sms!.walletId) saveWallet(w) })
+      before.wallets.forEach((w) => { if (w.id === about?.id) saveWallet(w) })
     } })
   }
 
@@ -104,9 +102,11 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
     const { wallet: w, draft } = walletForSms(r)
     const fresh = draft ? [w] : []
     setMode(r.type)
+    setOnFee(false)
     setAmount(amountText(r.amount))
     setFee(r.fee ? amountText(r.fee) : '')
-    setCat(r.category)
+    // Opened to pay a bill, it still pays that bill.
+    setCat(bill && r.type === 'expense' ? 'bills' : r.category)
     setAt(r.at)
     // The Note button shows it, so the card stays short enough to see Save.
     setNote(r.party && !/^[\d*]+$/.test(r.party) ? r.party : '')
@@ -118,7 +118,7 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
       setToId(r.dir === 'out' ? cash.id : w.id)
     } else setWalletId(w.id)
     setDrafts(fresh)
-    setSms({ trx: r.trx, walletId: w.id, balance: r.balance })
+    setSms({ trx: r.trx, kind: r.provider, into: r.dir === 'in', balance: r.balance, until: r.until })
     setMsg({ text: t(lang, 'smsOk', { x: WALLET[r.provider][lang] }) })
     setPaste(null)
     return true
@@ -167,15 +167,16 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
       <div className="chips center">
         {!e && <button className="chip" onClick={fromClipboard}><ClipboardPaste size={15} aria-hidden="true" />{t(lang, 'pasteSms')}</button>}
         <label className="chip date"><CalendarDays size={15} aria-hidden="true" />{dayName(at ?? now, now, lang)}
-          <input type="date" aria-label={t(lang, 'date')} max={dayKey(now)} value={dayKey(at ?? now)} onChange={(x) => {
-            const [y, mo, d] = x.target.value.split('-').map(Number)
+          {/* Left to itself while someone types a date in, and only whole dates count, not years like 0002. An SMS brings a new one. */}
+          <input key={sms?.trx} type="date" aria-label={t(lang, 'date')} max={dayKey(now)} defaultValue={dayKey(at ?? now)} onChange={(x) => {
+            const [, y, mo, d] = x.target.value.match(/^(2\d{3})-(\d\d)-(\d\d)$/) ?? []
             if (!y) return
             const c = new Date(at ?? now)
-            setAt(Math.min(new Date(y, mo - 1, d, c.getHours(), c.getMinutes()).getTime(), Date.now()))
+            setAt(Math.min(new Date(+y, +mo - 1, +d, c.getHours(), c.getMinutes()).getTime(), Date.now()))
           }} />
         </label>
         <button className="chip" aria-pressed={noteOpen} aria-label={note ? `${t(lang, 'note')}: ${note}` : undefined} onClick={() => setNoteOpen(!noteOpen)}><PenLine size={15} aria-hidden="true" /><span>{(!noteOpen && note.trim()) || t(lang, 'note')}</span></button>
-        {(moving || charge > 0) && (
+        {(moving || charge > 0 || onFee) && (
           <button className="chip" aria-pressed={onFee} onClick={() => setOnFee(!onFee)}>{t(lang, 'charge')} ৳{THIN}{lang === 'bn' ? toBnDigits(fee || '0') : fee || '0'}</button>
         )}
         {e && <button className="chip bad" onClick={() => { deleteTxn(e.id); closeSheet(); toast({ text: t(lang, 'deleted'), undo: () => saveTxn(e) }) }}><Trash2 size={15} aria-hidden="true" />{t(lang, 'del')}</button>}
@@ -183,11 +184,13 @@ export const Add = ({ view, closing }: { view: View; closing: boolean }) => {
       {noteOpen && <input className="field" value={note} maxLength={60} placeholder={t(lang, 'noteHint')} aria-label={t(lang, 'note')} onChange={(x) => setNote(x.target.value)} enterKeyHint="done" onKeyDown={(k) => { if (k.key === 'Enter') k.currentTarget.blur() }} />}
       {msg && <p className={`say ${msg.bad ? 'bad' : ''}`} role="status">{msg.text}</p>}
 
-      <WalletPick label={t(lang, moving ? 'from' : mode === 'income' ? 'gotIn' : 'paidWith')} wallets={wallets} value={walletId} set={(id) => { if (id === toId) setToId(walletId); setWalletId(id) }} />
+      {wallets.length > 0 && <WalletPick label={t(lang, moving ? 'from' : mode === 'income' ? 'gotIn' : 'paidWith')} wallets={wallets} value={walletId} set={(id) => { if (id === toId) setToId(walletId); setWalletId(id) }} />}
       {moving
         ? wallets.length < 2
           ? <div className="empty"><p>{t(lang, 'needTwo')}</p><button className="pill" onClick={() => openSheet({ k: 'newWallet' })}>{t(lang, 'addWallet')}</button></div>
           : <WalletPick label={t(lang, 'to')} wallets={wallets} value={toId} set={(id) => { if (id === walletId) setWalletId(toId); setToId(id) }} />
+        : !walletId
+          ? <NoWallets />
         : (
           <>
             {!e && !msg && (bill || newHere) && <p className="hint">{t(lang, bill ? 'billWallet' : hint, { x: bill ? billName(bill, lang) : '' })}</p>}

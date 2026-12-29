@@ -15,7 +15,7 @@ export const Seg = <T extends string>({ value, items, set, label, small }: {
       t.style.height = `${on.offsetHeight}px`
       t.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`
       // The first placement is instant. Later ones slide.
-      if (!ready.current && on.offsetWidth) { void t.offsetWidth; t.classList.add('slides'); ready.current = true }
+      if (!ready.current && on.offsetWidth) { void t.offsetWidth; t.classList.add('glides'); ready.current = true }
     }
     place()
     const ro = new ResizeObserver(place)

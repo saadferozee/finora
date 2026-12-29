@@ -1,8 +1,9 @@
-import { ArrowUpRight, Plus, Repeat } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { ArrowLeftRight, ArrowUpRight, Plus } from 'lucide-react'
 import { useData } from '../lib/store.ts'
 import { balances } from '../lib/plan.ts'
 import { t } from '../lib/i18n.ts'
-import { openSheet } from '../lib/ui.ts'
+import { openSheet, useWide } from '../lib/ui.ts'
 import { CardChip, WalletMark, useMoney, walletName, whole } from '../ui/bits.tsx'
 import { Flow } from '../ui/Frame.tsx'
 import { Split } from '../ui/Split.tsx'
@@ -14,14 +15,20 @@ export const Wallets = () => {
   const bal = balances(data)
   let daily = 0, aside = 0
   for (const w of wallets) w.spendable ? (daily += bal.get(w.id)!) : (aside += bal.get(w.id)!)
+  const all = m(whole(daily + aside)), wide = useWide()
 
   return (
     <>
       <Flow className="head">
-        <div><h1>{m(whole(daily + aside))}</h1><p>{t(lang, 'allMoney')}</p></div>
+        <div className="all"><h1 style={{ '--n': all.length } as CSSProperties}>{all}</h1><p>{t(lang, 'allMoney')}</p></div>
+        {wallets.length > 1 && (
+          <button className="pill" aria-label={t(lang, 'moveMoney')} onClick={() => openSheet({ k: 'add', mode: 'transfer' })}>
+            <ArrowLeftRight size={16} aria-hidden="true" />{t(lang, wide ? 'moveMoney' : 'move')}
+          </button>
+        )}
         <button className="round" aria-label={t(lang, 'addWallet')} onClick={() => openSheet({ k: 'newWallet' })}><Plus size={20} /></button>
       </Flow>
-      <Flow><Split a={daily} b={aside} aLabel={t(lang, 'daily')} bLabel={t(lang, 'aside')} /></Flow>
+      <Flow><Split a={daily} b={aside} aLabel={t(lang, 'daily')} bLabel={t(lang, 'aside')} gold="b" /></Flow>
       {wallets.length === 0 && <Flow><div className="empty"><b>{t(lang, 'noWallets')}</b><p>{t(lang, 'noWalletsSub')}</p></div></Flow>}
       <div className="cards">{wallets.map((w) => (
         <Flow key={w.id}>
@@ -33,12 +40,6 @@ export const Wallets = () => {
           </button>
         </Flow>
       ))}</div>
-      {wallets.length > 0 && (
-        <Flow className="btns">
-          <button className="pill dark" onClick={() => openSheet({ k: 'add', mode: 'transfer' })}><Repeat size={16} aria-hidden="true" />{t(lang, 'moveMoney')}</button>
-          <button className="pill" onClick={() => openSheet({ k: 'newWallet' })}><Plus size={16} aria-hidden="true" />{t(lang, 'addWallet')}</button>
-        </Flow>
-      )}
     </>
   )
 }

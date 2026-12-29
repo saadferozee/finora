@@ -24,7 +24,7 @@ const openCard = () => {
   const q = new URLSearchParams(location.search)
   history.replaceState(null, '', location.pathname)
   if (!getData().settings.onboarded) return false
-  const shared = q.get('text') ?? q.get('title')
+  const shared = q.get('text') || q.get('title')
   if (shared) openSheet({ k: 'add', sms: shared })
   else if (q.get('do') === 'add') openSheet({ k: 'add' })
   else return false

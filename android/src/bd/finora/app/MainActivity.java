@@ -32,10 +32,12 @@ import android.widget.FrameLayout;
 import android.window.SplashScreenView;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Collections;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -52,7 +54,6 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private ValueCallback<Uri[]> picking;
-    private String saving;
     /** From the middle of the page to the middle of the screen, in the page's pixels. */
     private volatile float middle;
 
@@ -77,7 +78,7 @@ public class MainActivity extends Activity {
      * Then src/lib/launch.ts opens the app out of it.
      */
     private void showLogo() {
-        String look = getPreferences(MODE_PRIVATE).getString("look", "light");
+        String look = getPreferences(MODE_PRIVATE).getString("look", "auto");
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         boolean dark = look.equals("dark") || (look.equals("auto") && night);
         getWindow().setBackgroundDrawableResource(dark ? R.drawable.launch_dark : R.drawable.launch);
@@ -185,18 +186,20 @@ public class MainActivity extends Activity {
             picking.onReceiveValue(uri == null ? null : new Uri[] { uri });
             picking = null;
         } else if (request == SAVE) {
-            String text = saving;
-            saving = null;
             String how = "cancelled";
-            if (uri != null && text != null) {
+            if (uri != null) {
                 try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                    Files.copy(waiting().toPath(), out);
                     how = "saved";
                 } catch (IOException | RuntimeException e) { how = "failed"; }
             }
+            waiting().delete();
             saved(how);
         }
     }
+
+    /** The backup, while "save as" is open. Android may end the app in the meantime, and what is only in memory would be gone. */
+    private File waiting() { return new File(getCacheDir(), "backup.json"); }
 
     private void saved(String how) {
         if (web != null) web.evaluateJavascript("window.finoraSaved && window.finoraSaved('" + how + "')", null);
@@ -224,11 +227,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void save(String name, String text) {
             runOnUiThread(() -> {
-                saving = text;
                 Intent make = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/json").putExtra(Intent.EXTRA_TITLE, name);
-                try { startActivityForResult(make, SAVE); }
-                catch (ActivityNotFoundException e) { saving = null; saved("failed"); }
+                try {
+                    Files.write(waiting().toPath(), text.getBytes(StandardCharsets.UTF_8));
+                    startActivityForResult(make, SAVE);
+                } catch (IOException | ActivityNotFoundException e) { saved("failed"); }
             });
         }
 

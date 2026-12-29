@@ -1,16 +1,18 @@
 /**
- * Scrolls every screen on several phone and computer sizes. Fails if anything slides under the
- * nav, leaves the panel, or is too small to tap. Shortened text is only noted.
+ * Scrolls every screen on several phone and computer sizes. Fails if anything comes too close to
+ * the nav, leaves the panel, or is too small to tap. Shortened text is only noted, except on Home's four
+ * buttons, whose words are always the same.
  */
-const { launch, open, seed, SAFARI } = require('./lib.cjs')
-const SERIOUS = /under nav|past panel|small target|too wide/
+const { launch, open, seed, SAFARI, NAV } = require('./lib.cjs')
+const SERIOUS = /under nav|past panel|small target|too wide|no room/
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
 let failed = 0
-const run = async (b, w, h, lang) => {
-  const p = await open(b, { w, h, touch: w < 860, sharp: 1, data: seed({ lang }) })
+const run = async (b, w, h, lang, more) => {
+  const p = await open(b, { w, h, touch: w < 860, sharp: 1, data: seed({ lang }), ...more })
   const bad = new Set()
   let checks = 0
-  for (const tab of [1, 2, 4, 5]) {
-    await p.click(`.nav > .nav-b:nth-child(${tab})`)
+  for (const tab of ['home', 'month', 'wallets', 'dhar']) {
+    await p.click(NAV[tab])
     await p.waitForTimeout(900)
     const r = await p.evaluate(async () => {
       const s = document.querySelector('.scroller'),
@@ -18,8 +20,19 @@ const run = async (b, w, h, lang) => {
       let n = 0
       const nav = document.querySelector('.nav').getBoundingClientRect(),
         panel = document.querySelector('.panel').getBoundingClientRect()
-      const px = nav.left - 8,
-        py = nav.top - 10
+      // The page's edge as it is drawn, every 3px, from a little above the nav down to the page's own lower corner. There a list is cut off, as it is all along the page's lower side.
+      const edge = [],
+        low = panel.bottom - parseFloat(getComputedStyle(document.querySelector('.panel')).borderTopLeftRadius)
+      for (const line of document.querySelectorAll('.outline .line'))
+        for (let i = 0, l = line.getTotalLength(); i < l; i += 3) {
+          const q = line.getPointAtLength(i),
+            x = panel.left + q.x,
+            y = panel.top + q.y
+          if (x > nav.left - 12 && y > nav.top - 60 && y < low) edge.push([x, y])
+        }
+      /** How far a block with round corners is from that edge. */
+      const space = (q, c) =>
+        Math.min(...edge.map(([x, y]) => Math.hypot(Math.max(q.left + c - x, 0, x - q.right + c), Math.max(q.top + c - y, 0, y - q.bottom + c)) - c))
       const max = s.scrollHeight - s.clientHeight
       for (let y = 0; y <= max; y += 23) {
         s.scrollTop = y
@@ -28,8 +41,10 @@ const run = async (b, w, h, lang) => {
           const q = el.getBoundingClientRect()
           if (q.bottom < panel.top || q.top > panel.bottom) continue
           n++
-          if (q.right > px + 0.5 && q.bottom > py + 0.5)
-            out.push(`under nav: ${el.className} y=${y} right=${q.right | 0} bottom=${q.bottom | 0}`)
+          if (q.right > nav.left - 20 && q.bottom > nav.top - 60) {
+            const far = space(q, Math.min(parseFloat(getComputedStyle(el).borderBottomRightRadius) || 0, q.height / 2))
+            if (far < 4) out.push(`under nav: ${el.className} y=${y} is ${far.toFixed(1)} from the edge, right=${q.right | 0} bottom=${q.bottom | 0}`)
+          }
           if (q.right > panel.right - 8) out.push('past panel: ' + el.className)
         }
       }
@@ -46,6 +61,15 @@ const run = async (b, w, h, lang) => {
           !el.querySelector('.notes') // the tilted paper sticks out; the text inside is checked by itself
         )
           out.push(`cut text: "${el.textContent.slice(0, 24)}" ${el.scrollWidth}>${el.clientWidth}`)
+      // To the tenth of a pixel, as a phone may draw letters a little wider.
+      for (const el of document.querySelectorAll('.tap b')) {
+        const words = document.createRange(),
+          tap = el.closest('.tap')
+        words.selectNodeContents(el)
+        const room =
+          tap.getBoundingClientRect().right - parseFloat(getComputedStyle(tap).paddingRight) - el.getBoundingClientRect().left - words.getBoundingClientRect().width
+        if (room < 2) out.push(`no room: "${el.textContent}" has ${room.toFixed(1)}`)
+      }
       const tm = document.querySelector('.g-mid .big')
       if (tm) {
         const t = tm.getBoundingClientRect(),
@@ -59,7 +83,7 @@ const run = async (b, w, h, lang) => {
       return { out, n }
     })
     checks += r.n
-    r.out.forEach((x) => bad.add(`tab${tab} ${x}`))
+    r.out.forEach((x) => bad.add(`${tab}: ${x}`))
   }
   await p.click('.nav-add')
   await p.waitForTimeout(900)
@@ -99,6 +123,7 @@ const run = async (b, w, h, lang) => {
     [360, 640, 'en'],
     [375, 667, 'bn'],
     [390, 844, 'en'],
+    [375, 762, 'en', { ua: IPHONE, screen: { width: 375, height: 812 } }], // an iPhone 13 mini with the app installed
     [430, 932, 'bn'],
     [860, 600, 'bn'],
     [1440, 900, 'en'],

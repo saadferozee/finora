@@ -4,35 +4,51 @@ import { lastWeek, moneyFlow } from '../lib/plan.ts'
 import { startOfMonth } from '../lib/dates.ts'
 import { compact } from '../lib/money.ts'
 import { CATEGORY, fmtDate, t } from '../lib/i18n.ts'
+import { curve, type Point } from '../lib/curve.ts'
 import type { Poisha } from '../lib/types.ts'
 import { useMoney, whole } from '../ui/bits.tsx'
+import { Dot, Waves, useSize } from '../ui/Chart.tsx'
 
-/** Everyday spending, one bar a day, and whether it was more or less than the week before. */
+/** Everyday spending, one point a day, over the week before. */
 export const WeekSlide = ({ now }: { now: number }) => {
   const data = useData()
   const { lang, hidden } = data.settings
   const m = useMoney()
   const { days, total, before, billed, used } = lastWeek(data, now)
-  const top = Math.max(1, ...days.map((d) => d.sum))
-  const diff = before === undefined ? 0 : whole(total) - whole(before)
+  const { box, w, h } = useSize<HTMLSpanElement>()
+  const diff = before ? whole(total) - whole(before.reduce((a, b) => a + b, 0)) : 0
+  // One very expensive day a week ago must not press this week flat. Such a line leaves at the top.
+  const most = Math.max(...days.map((d) => d.sum)), top = Math.max(1, most, Math.min(Math.max(0, ...before ?? []), most * 2.5 || Infinity))
+  // Above the highest point there is room for its amount.
+  const points = (l: Poisha[]) => l.map((v, i): Point => [((i + 0.5) / 7) * w, h - 5 - (v / top) * (h - 27)])
+  const spent = points(days.map((d) => d.sum))
   return (
     <>
       <span className="hero-top"><span><b>{t(lang, 'week')}</b>{billed && <small>{t(lang, 'noBills')}</small>}</span><b>{m(whole(total))}</b></span>
-      <span className="week" aria-hidden="true">
-        {days.map((d, i) => (
-          <span key={d.at} className={i === 6 ? 'on' : ''} style={{ '--h': d.sum / top, '--i': i } as CSSProperties}>
-            <small>{!hidden && d.sum > 0 ? compact(whole(d.sum), lang) : ''}</small><i /><em>{fmtDate(d.at, lang, { weekday: 'short' }).replace('বৃহস্পতি', 'বৃহঃ')}</em>
-          </span>
-        ))}
+      <span className="week" ref={box} aria-hidden="true">
+        {w > 0 && (
+          <>
+            <Waves h={h} spent={spent} before={before && curve(points(before))} />
+            <svg className="now">{spent.map((p, i) => <Dot key={i} i={i} big={i === 6} at={p} />)}</svg>
+            {days.map((d, i) => (
+              <Fragment key={d.at}>
+                {!hidden && d.sum > 0 && <small style={{ left: spent[i][0], top: spent[i][1], '--i': i } as CSSProperties}>{compact(whole(d.sum), lang)}</small>}
+                <em className={i === 6 ? 'on' : ''} style={{ left: spent[i][0] }}>{fmtDate(d.at, lang, { weekday: 'short' }).replace('বৃহস্পতি', 'বৃহঃ')}</em>
+              </Fragment>
+            ))}
+          </>
+        )}
       </span>
       <span className="hero-foot">
-        {before === undefined ? t(lang, 'avgDay', { x: m(whole(total / used)) }) : t(lang, diff < 0 ? 'wkLess' : diff > 0 ? 'wkMore' : 'wkSame', { x: m(Math.abs(diff)) })}
+        {before && <i className="was" />}{before ? t(lang, diff < 0 ? 'wkLess' : diff > 0 ? 'wkMore' : 'wkSame', { x: m(Math.abs(diff)) }) : t(lang, 'avgDay', { x: m(whole(total / used)) })}
       </span>
     </>
   )
 }
 
 interface Part { name: string; v: Poisha; tone?: string }
+/** Income of the kind "Other" and the small ones put together share a name, but not a tone. */
+const keyOf = (p: Part) => `${p.tone} ${p.name}`
 
 /** Least height for a line of text, and for a name with its amount above it, out of 100. */
 const LINE = 13, PAIR = 28
@@ -67,7 +83,7 @@ export const FlowSlide = ({ now }: { now: number }) => {
   ]), t(lang, 'fOther'))
   const to = real([
     { name: t(lang, 'lBills'), v: f.bills }, { name: t(lang, 'fDaily'), v: f.daily }, { name: t(lang, 'fLent'), v: f.lent },
-    { name: t(lang, 'aside'), v: f.aside }, { name: t(lang, 'fLeft'), v: f.left, tone: 'left' },
+    { name: t(lang, 'aside'), v: f.aside }, { name: t(lang, 'fUnlogged'), v: f.unlogged }, { name: t(lang, 'fLeft'), v: f.left, tone: 'left' },
   ])
   // On the right every part keeps its true thickness, and thin ones still get room for their name.
   // So the stream is as thick as it can be with all of that fitting.
@@ -105,17 +121,17 @@ export const FlowSlide = ({ now }: { now: number }) => {
           <span className="stream-in">
             <svg aria-hidden="true">
             {/* The round left ends. Their right ends are cut off, and the streams go on from there. */}
-            <svg width={`${EDGE - 10}%`} height="100%">{left.map((p) => <rect key={p.name} className={`tone-${p.tone}`} y={`${p.top}%`} width="150%" height={`${p.h}%`} rx="11" />)}</svg>
+            <svg width={`${EDGE - 10}%`} height="100%">{left.map((p) => <rect key={keyOf(p)} className={`tone-${p.tone}`} y={`${p.top}%`} width="150%" height={`${p.h}%`} rx="11" />)}</svg>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
               <defs>
                 {['in1', 'in2', 'had', 'other'].map((k) => <Fragment key={k}>{grad(`fl-${k}`, `tone-${k}`, 'tone-had', EDGE, MEET, 0.1)}</Fragment>)}
                 {grad('fl-out', 'tone-had', 'tone-out', MEET, 100, 0.1)}{grad('fl-left', 'tone-had', 'tone-left', MEET, 100, 0.15)}
               </defs>
-              {left.map((p) => <path key={p.name} fill={`url(#fl-${p.tone})`} d={p.d} />)}
+              {left.map((p) => <path key={keyOf(p)} fill={`url(#fl-${p.tone})`} d={p.d} />)}
               {right.map((p) => <path key={p.name} fill={p.tone ? 'url(#fl-left)' : 'url(#fl-out)'} d={p.d} />)}
             </svg>
             </svg>
-            {left.map((p) => <span key={p.name} className={`tone-${p.tone}`} style={{ top: `${p.top}%`, height: `${p.h}%`, width: `${EDGE}%` }}><b style={{ '--n': m(whole(p.v)).length } as CSSProperties}>{m(whole(p.v))}</b><small>{p.name}</small></span>)}
+            {left.map((p) => <span key={keyOf(p)} className={`tone-${p.tone}`} style={{ top: `${p.top}%`, height: `${p.h}%`, width: `${EDGE}%` }}><b style={{ '--n': m(whole(p.v)).length } as CSSProperties}>{m(whole(p.v))}</b><small>{p.name}</small></span>)}
           </span>
           <span className="stream-to">
             {right.map((p) => <span key={p.name} className={p.tone ? 'on' : ''} style={{ top: `${p.mid}%` }}><small>{p.name}</small><b>{m(whole(p.v))}</b></span>)}

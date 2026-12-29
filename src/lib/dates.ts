@@ -44,9 +44,12 @@ export const cycleOf = (now: number, payday: number): Cycle => {
     : { start: dayOfMonth(y, m - 1, payday), end: thisMonth }
 }
 
-/** When a bill falls due inside a cycle. */
+/**
+ * When a bill falls due inside a cycle: exactly once in each. With a payday of 29 to 31, short months can put
+ * the due day of two months in one cycle, and none in another. Then it's the later one, or the day before payday.
+ */
 export const dueIn = (cycle: Cycle, day: number) => {
   const s = new Date(cycle.start)
-  const first = dayOfMonth(s.getFullYear(), s.getMonth(), day)
-  return first >= cycle.start ? first : dayOfMonth(s.getFullYear(), s.getMonth() + 1, day)
+  const [first, second] = [0, 1].map((n) => dayOfMonth(s.getFullYear(), s.getMonth() + n, day))
+  return second < cycle.end ? second : first >= cycle.start ? first : addDays(cycle.end, -1)
 }

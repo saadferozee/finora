@@ -1,101 +1,152 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { calm } from '../lib/motion.ts'
+import { sideways } from '../lib/sideways.ts'
 
 export interface Slide { name: string; tap: () => void; body: ReactNode }
 
-/** The same spring as everything else, for a tap. */
-const spring = (k: number) => 1 - (1 + 7.5 * k) * Math.exp(-7.5 * k) + 0.0047 * k
-/** Already moving, so it only has to settle. For letting go of a drag. */
-const settle = (k: number) => 1 - (1 - k) ** 3
-const GLIDE_MS = 600
+/** The same spring as everything else. PULL is how hard it pulls, for each millisecond. */
+const GLIDE_MS = 600, PULL = 7.5 / GLIDE_MS
+/** From this speed on, in pixels for each millisecond, letting go is a throw to the next slide. */
+const THROW = 0.25
+const between = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
 /**
- * Cards side by side in one frame. Fingers use the phone's own scrolling, which nothing we write
- * can match for smoothness. Dots, arrow keys and dragging with a mouse are ours.
+ * Moves the row. Places lie next to each other on an endless line, and every slide is always put at the one nearest
+ * to where the row is. So there is no first and no last slide: it goes round, both ways.
+ * Nothing here scrolls, as Safari can put a scrolled row back to its beginning when the page is laid out again.
+ * Needs three slides or more.
  */
-export const Slides = ({ items, start }: { items: Slide[]; start: number }) => {
-  const box = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState(start)
-  // A slide draws itself in the first time it is seen, and then stays.
-  const [seen, setSeen] = useState([start])
-  const now = useRef(start)
-  const raf = useRef(0)
+const rail = (box: HTMLElement, start: number, on: { at: (i: number) => void; seen: (i: number) => void }) => {
+  const row = box.firstElementChild as HTMLElement, slides = [...row.children] as HTMLElement[], n = slides.length
+  const slideAt = (place: number) => ((place % n) + n) % n
+  /** Where the row is, and the place it is at or on its way to. */
+  let pos = start, goal = start
+  /** Its way there, while it moves by itself. */
+  let way: { a: Animation; at: (ms: number) => number } | undefined
 
-  const show = (i: number) => {
-    if (i === now.current) return
-    now.current = i
-    setAt(i)
-    setSeen((s) => (s.includes(i) ? s : [...s, i]))
+  const put = (p: number) => { pos = p; row.style.transform = `translateX(${-100 * p}%)` }
+  /** Stops it where it is right now. */
+  const halt = () => {
+    if (!way) return
+    const p = way.at(Number(way.a.currentTime))
+    way.a.cancel()
+    way = undefined
+    put(p)
   }
-  const stop = () => { cancelAnimationFrame(raf.current); if (box.current) box.current.style.scrollSnapType = '' }
-  const glide = (i: number, curve = spring) => {
-    const el = box.current!, to = Math.max(0, Math.min(items.length - 1, i)) * el.clientWidth, from = el.scrollLeft
-    stop()
-    if (calm()) return void (el.scrollLeft = to)
-    // Snapping would jump straight to the end.
-    el.style.scrollSnapType = 'none'
-    const t0 = performance.now()
-    const step = (t: number) => {
-      const k = Math.min(1, Math.max(0, (t - t0) / GLIDE_MS))
-      el.scrollLeft = from + (to - from) * curve(k)
-      if (k < 1) raf.current = requestAnimationFrame(step)
-      else el.style.scrollSnapType = ''
-    }
-    raf.current = requestAnimationFrame(step)
+  /** Lays the slides out round one place, and starts counting at the beginning again. Gives back that place's new number. */
+  const lay = (mid: number) => {
+    const at = slideAt(mid)
+    goal += at - mid
+    put(pos + at - mid)
+    slides.forEach((el, i) => { el.style.left = `${100 * (i + n * Math.round((at - i) / n))}%` })
+    return at
   }
+  /** Lets it go to a place, with the speed it already has (in places for each millisecond). */
+  const glide = (to: number, v = 0) => {
+    halt()
+    // Three slides can't show a way that is longer than two of them.
+    if (Math.abs(to - pos) > 2) put(to - 2 * Math.sign(to - pos))
+    goal = to
+    lay(Math.floor(Math.min(pos, to)) + 1)
+    on.at(slideAt(goal))
+    on.seen(slideAt(goal))
+    const end = goal, a = pos - end, most = PULL * Math.abs(a), b = between(v, -most, most) + PULL * a
+    put(end)
+    if (calm() || !a) return void (row.style.willChange = '')
+    // At the end of the time a spring is still a hair away. That is spread over the whole way.
+    const rest = (a + b * GLIDE_MS) * Math.exp(-PULL * GLIDE_MS)
+    const at = (ms: number) => end + (a + b * ms) * Math.exp(-PULL * ms) - (rest * ms) / GLIDE_MS
+    way = { at, a: row.animate({ transform: Array.from({ length: 51 }, (_, i) => `translateX(${-100 * at((i / 50) * GLIDE_MS)}%)`) }, GLIDE_MS) }
+    way.a.onfinish = () => { way = undefined; row.style.willChange = '' }
+  }
+  const step = (d: number) => { glide(goal + d); return slideAt(goal) }
 
-  // In place before the first paint, and again whenever the width changes.
-  useLayoutEffect(() => {
-    const el = box.current!
-    let w = 0
-    const place = () => { if (el.clientWidth !== w) { w = el.clientWidth; el.scrollLeft = now.current * w } }
-    place()
-    const ro = new ResizeObserver(place)
-    ro.observe(el)
-    return () => { ro.disconnect(); cancelAnimationFrame(raf.current) }
-  }, [])
-
-  const drag = (e: PointerEvent) => {
-    stop()
-    if (e.pointerType !== 'mouse' || e.button) return
-    const el = box.current!, x = e.clientX, left = el.scrollLeft, from = now.current
-    let far = false
-    const move = (m: globalThis.PointerEvent) => {
-      if (!far && Math.abs(m.clientX - x) < 6) return
-      far = true
-      el.style.scrollSnapType = 'none'
-      el.scrollLeft = left + x - m.clientX
-    }
-    const up = (m: globalThis.PointerEvent) => {
-      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up)
-      if (!far) return
-      const d = x - m.clientX
-      glide(Math.abs(d) > 45 ? from + Math.sign(d) : from, settle)
+  /* A finger or a mouse. */
+  let from = 0, x0 = 0, p0 = 0, w = 1, track: [ms: number, x: number][] = []
+  const off = sideways(box, {
+    start: (e) => {
+      halt()
+      row.style.willChange = 'transform'
+      // Caught on its way, it counts from where it was going. So two quick swipes are two slides.
+      from = lay(between(goal, Math.floor(pos), Math.ceil(pos)))
+      x0 = e.clientX; p0 = pos; w = box.clientWidth; track = []
+    },
+    move: (e) => {
+      put(between(p0 + (x0 - e.clientX) / w, from - 1, from + 1))
+      track = [...track.filter(([ms]) => e.timeStamp - ms < 90), [e.timeStamp, e.clientX]]
+      on.at(slideAt(Math.round(pos)))
+      if (Math.abs(pos - from) > 0.12) on.seen(slideAt(from + Math.sign(pos - from)))
+    },
+    end: (e, went) => {
+      if (!went) return
+      const [a, b] = [track[0], track.at(-1)!], v = e.type === 'pointerup' && b[0] > a[0] && e.timeStamp - b[0] < 80 ? (a[1] - b[1]) / (b[0] - a[0]) : 0
+      const by = pos - p0, to = Math.abs(v) < THROW ? Math.round(pos) : from + (v > 0 ? Math.ceil(by) : Math.floor(by))
+      glide(between(to, from - 1, from + 1), v / w)
       // Letting go is not a tap.
       const eat = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault() }
       addEventListener('click', eat, { capture: true, once: true })
       setTimeout(() => removeEventListener('click', eat, true))
-    }
-    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up)
-  }
-  const keys = (e: KeyboardEvent) => {
-    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], next = at + (d ?? 0)
-    if (!d || !items[next]) return
+    },
+  })
+
+  /* Two fingers on a laptop's touchpad. One swipe is one slide, however long it runs out afterwards. */
+  let sum = 0, last = 0, size = 0, moved = 0, dir = 0
+  const wheel = (e: WheelEvent) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
     e.preventDefault()
-    ;(box.current!.children[next] as HTMLElement).focus({ preventScroll: true })
-    glide(next)
+    const d = e.deltaX * (e.deltaMode ? 16 : 1), t = e.timeStamp
+    // The next one comes after a pause, turns round, or pushes harder while the last one is running out.
+    if (t - last > 150 || (moved && (d * dir < -4 || (t - moved > 350 && Math.abs(d) > size * 1.5 + 4)))) sum = moved = 0
+    last = t
+    size = Math.abs(d)
+    if (moved || Math.abs(sum += d) < 24) return
+    moved = t
+    dir = Math.sign(sum)
+    step(dir)
+  }
+  box.addEventListener('wheel', wheel, { passive: false })
+
+  lay(start)
+  return {
+    step,
+    /** The shorter way round. */
+    go: (i: number) => glide(i + n * Math.round((goal - i) / n)),
+    stop: () => { off(); box.removeEventListener('wheel', wheel); way?.a.cancel() },
+  }
+}
+
+/** Cards side by side in one frame, for fingers, a mouse, a touchpad, the arrow keys and the dots under them. */
+export const Slides = ({ items, start }: { items: Slide[]; start: number }) => {
+  const box = useRef<HTMLDivElement>(null), moves = useRef<ReturnType<typeof rail>>(null)
+  const [at, setAt] = useState(start)
+  // A slide draws itself in the first time it is seen, and then stays.
+  const [seen, setSeen] = useState([start])
+
+  useLayoutEffect(() => {
+    const r = moves.current = rail(box.current!, start, { at: setAt, seen: (i) => setSeen((s) => (s.includes(i) ? s : [...s, i])) })
+    return r.stop
+  }, [start])
+
+  const keys = (e: KeyboardEvent) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+    if (!d) return
+    e.preventDefault()
+    const i = moves.current!.step(d)
+    ;(box.current!.firstElementChild!.children[i] as HTMLElement).focus({ preventScroll: true })
   }
 
   return (
     <>
-      <div className="slides" ref={box} onPointerDown={drag} onKeyDown={keys}
-        onScroll={(e) => show(Math.round(e.currentTarget.scrollLeft / (e.currentTarget.clientWidth || 1)))}>
-        {items.map((s, i) => (
-          <button key={i} className={`slide ${seen.includes(i) ? 'seen' : ''}`} tabIndex={i === at ? 0 : -1} aria-hidden={i !== at} onClick={s.tap}>{s.body}</button>
-        ))}
+      <div className="slides" ref={box} onKeyDown={keys}>
+        {/* Only the first position comes from here. After that `rail` moves them. */}
+        <div className="slide-row" style={{ transform: `translateX(${-100 * start}%)` }}>
+          {items.map((s, i) => (
+            <button key={i} className={`slide ${seen.includes(i) ? 'seen' : ''}`} style={{ left: `${100 * i}%` }} tabIndex={i === at ? 0 : -1} aria-hidden={i !== at} onClick={s.tap}>{s.body}</button>
+          ))}
+        </div>
       </div>
       <div className="dots">
-        {items.map((s, i) => <button key={i} aria-label={s.name} aria-current={i === at} onClick={() => glide(i)}><i /></button>)}
+        {items.map((s, i) => <button key={i} aria-label={s.name} aria-current={i === at} onClick={() => moves.current!.go(i)}><i /></button>)}
       </div>
     </>
   )

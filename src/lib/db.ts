@@ -17,16 +17,24 @@ const open = () =>
     req.onerror = () => { opening = undefined; reject(req.error) }
   }))
 
-const run = async (stores: Store[], work: (tx: IDBTransaction) => void) => {
-  const db = await open()
-  return new Promise<void>((resolve, reject) => {
+/** iPhones can drop the connection while the app is in the background. So what fails is tried once more, on a new one. */
+const using = async <T,>(work: (db: IDBDatabase) => Promise<T>): Promise<T> => {
+  const tried = open()
+  try { return await work(await tried) }
+  catch {
+    if (opening === tried) opening = undefined
+    return work(await open())
+  }
+}
+
+const run = (stores: Store[], work: (tx: IDBTransaction) => void) =>
+  using((db) => new Promise<void>((resolve, reject) => {
     const tx = db.transaction(stores, 'readwrite')
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error)
     tx.onabort = () => reject(tx.error)
     work(tx)
-  })
-}
+  }))
 
 export const put = (store: Store, item: object) => run([store], (tx) => tx.objectStore(store).put(item))
 export const del = (store: Store, id: string) => run([store], (tx) => tx.objectStore(store).delete(id))
@@ -41,8 +49,7 @@ export const replaceAll = (d: Data) =>
     tx.objectStore('kv').put({ id: 'settings', ...d.settings })
   })
 
-export const loadAll = async () => {
-  const db = await open()
+export const loadAll = () => using(async (db) => {
   const all = <T,>(s: Store) =>
     new Promise<T[]>((resolve, reject) => {
       const r = db.transaction(s).objectStore(s).getAll()
@@ -53,4 +60,4 @@ export const loadAll = async () => {
     all<Wallet>('wallets'), all<Txn>('txns'), all<Bill>('bills'), all<Settings & { id: string }>('kv'),
   ])
   return { wallets, txns, bills, settings: kv.find((x) => x.id === 'settings') }
-}
+})

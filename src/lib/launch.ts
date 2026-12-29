@@ -1,5 +1,5 @@
 import { FADE, calm } from './motion.ts'
-import { COIN, MARK, outline, shapeOf } from './shape.ts'
+import { COIN, MARK, dockOf, outline, shapeOf } from './shape.ts'
 import { paintStrip } from './strip.ts'
 
 /** How long the logo is seen, at the least, and how long the opening takes. */
@@ -37,7 +37,8 @@ export const launch = async (now: boolean) => {
       await Promise.all([wait(seen + HOLD - performance.now()), Promise.race([document.fonts.ready, wait(600)])])
     }
     if (document.hidden) { begin(); return done() }
-    if (now || calm() || document.querySelector('dialog')) {
+    // With a card on top, or the first page already tapped away, there is nothing for the logo to open into.
+    if (now || calm() || document.querySelector('dialog') || !document.querySelector('.nav, .brand')) {
       begin()
       screen.animate({ opacity: [1, 0] }, { duration: 200, easing: FADE, fill: 'forwards' }).onfinish = done
       return
@@ -74,30 +75,30 @@ const prepare = (screen: HTMLElement, done: () => void) => {
     return play
   }
 
-  const box = screen.getBoundingClientRect(), page = panel.getBoundingClientRect(), shape = shapeOf(panel, nav)
-  const big = { q: shape.R, ...shape, x: page.x - box.x, y: page.y - box.y }
-  const small = { x: logo.x - box.x, y: logo.y - box.y, W: 0, H: 0, R: 0, w: 0, h: 0, r: 0, q: 0 } satisfies typeof big
-  for (const a of Object.keys(MARK) as (keyof typeof MARK)[]) small[a] = MARK[a] * k
+  const box = screen.getBoundingClientRect(), page = panel.getBoundingClientRect(), open = [...nav.children].findIndex((x) => x.hasAttribute('aria-current')) - 1
+  const shape = shapeOf(panel, dockOf(nav, open)), big = { q: shape.R, ...shape, left: page.x - box.x, top: page.y - box.y }
+  const small = { ...MARK, left: logo.x - box.x, top: logo.y - box.y } satisfies typeof big
+  for (const a of Object.keys(MARK) as (keyof typeof MARK)[]) small[a] *= k
 
-  // The coin turns into the + button on its way there, and the nav unfolds out of it.
+  // The coin turns into the + button on its way there, and the bar unfolds from under it.
   // This nav is a copy. The real one is in place already, and can be tapped.
   const twin = nav.cloneNode(true) as HTMLElement, coin = document.createElement('i')
-  const add = nav.querySelector<HTMLElement>('.nav-add')!, at = add.getBoundingClientRect(), { offsetLeft: l, offsetTop: t, offsetWidth: d } = add
+  const add = nav.querySelector<HTMLElement>('.nav-add')!, to = add.getBoundingClientRect(), d = add.offsetWidth
   twin.inert = true
-  twin.style.transformOrigin = `${l + d / 2}px ${t + d / 2}px`
+  twin.style.transformOrigin = `50% ${d / 2}px`
   twin.append(coin)
   coin.className = 'coin'
-  coin.style.cssText = `left:${l}px;top:${t}px;width:${d}px;height:${d}px`
-  const dx = logo.x + COIN.x * k - at.x - at.width / 2, dy = logo.y + COIN.y * k - at.y - at.height / 2
+  coin.style.cssText = `width:${d}px;height:${d}px`
+  const dx = logo.x + COIN.x * k - to.x - to.width / 2, dy = logo.y + COIN.y * k - to.y - to.height / 2
   const flight = move(twin, {
     transform: [`translate(${dx}px, ${dy}px) scale(${(2 * COIN.r * k) / d})`, 'none'],
-    clipPath: [`inset(${t}px ${nav.offsetWidth - l - d}px ${nav.offsetHeight - t - d}px ${l}px round 99px)`, 'inset(0px 0px 0px 0px round 99px)'],
+    clipPath: [`inset(0px 0px ${nav.offsetHeight - d}px 0px round 99px)`, 'inset(-24px -24px -24px -24px round 99px)'],
   })
 
   // What is on the page grows with it.
   const content = panel.querySelector<HTMLElement>('.content')!
   content.style.transformOrigin = '0 0'
-  const growth = move(content, { transform: [`translate(${small.x - big.x}px, ${small.y - big.y}px) scale(${small.W / big.W})`, 'none'] })
+  const growth = move(content, { transform: [`translate(${small.left - big.left}px, ${small.top - big.top}px) scale(${small.W / big.W})`, 'none'] })
 
   // The frame round the page, with a hole that grows. The logo's own colour fades away inside the hole.
   const ink = svg.querySelector('path')!, frame = ink.cloneNode() as SVGPathElement, line = ink.cloneNode() as SVGPathElement
@@ -116,8 +117,8 @@ const prepare = (screen: HTMLElement, done: () => void) => {
     const s = { ...big }
     for (const a of Object.keys(big) as (keyof typeof big)[]) s[a] = small[a] + (big[a] - small[a]) * p
     const d = outline(s)
-    svg.setAttribute('viewBox', `${-s.x} ${-s.y} ${box.width} ${box.height}`)
-    frame.setAttribute('d', `M${-s.x} ${-s.y}h${box.width}v${box.height}h${-box.width}Z${d}`)
+    svg.setAttribute('viewBox', `${-s.left} ${-s.top} ${box.width} ${box.height}`)
+    frame.setAttribute('d', `M${-s.left} ${-s.top}h${box.width}v${box.height}h${-box.width}Z${d}`)
     ink.setAttribute('d', d)
     line.setAttribute('d', outline(s, 0.7))
     for (const a of fades) a.currentTime = flight.currentTime

@@ -15,6 +15,8 @@ export interface Wallet {
   bank?: string
   /** Balance before any entry in the app. Current balance = base + entries. */
   base: Poisha
+  /** When the balance was last known, typed in or from an SMS (ms). An SMS from before that is already counted in it. */
+  known?: number
   /** False for money you don't want counted in "left for today". */
   spendable: boolean
   order: number
@@ -40,7 +42,7 @@ interface TxnBase {
   note?: string
   /** When it happened (ms). */
   at: number
-  /** TrxID from a pasted SMS. Used to stop the same SMS being added twice. */
+  /** TrxID from a pasted SMS, or a mark made from its words. Used to stop the same SMS being added twice. */
   trx?: string
 }
 export interface ExpenseTxn extends TxnBase { type: 'expense'; category: ExpenseCategory; billId?: string }

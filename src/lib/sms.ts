@@ -1,5 +1,6 @@
 import type { ExpenseCategory, IncomeCategory, Poisha, WalletKind } from './types.ts'
 import { toEnDigits } from './money.ts'
+import { addDays } from './dates.ts'
 
 /**
  * Reads the SMS that bKash, Nagad, Rocket, Upay and Bangladeshi banks send
@@ -16,6 +17,8 @@ export interface SmsResult {
   balance?: Poisha
   trx?: string
   at?: number
+  /** The latest it can be from. Some SMS only give the day. */
+  until?: number
   party?: string
   category?: ExpenseCategory | IncomeCategory
 }
@@ -33,7 +36,7 @@ const find = (text: string, re: string) => amt(text.match(new RegExp(re, 'i'))?.
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 /** dd/mm/yyyy hh:mm, 12-Oct-26 10:22:11, 12-OCT-2026. Never the future. */
-const when = (text: string, now: number): number | undefined => {
+const when = (text: string, now: number): { at: number; until: number } | undefined => {
   const m = text.match(/\b(\d{1,2})[/-](\d{1,2}|[A-Za-z]{3})[/-](\d{4}|\d{2})\b(?:[,\s]+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?)?/i)
   if (!m) return undefined
   const month = /\d/.test(m[2]) ? +m[2] - 1 : MONTHS.indexOf(m[2].toLowerCase())
@@ -43,7 +46,14 @@ const when = (text: string, now: number): number | undefined => {
   if (m[6]) h = (h % 12) + (/pm/i.test(m[6]) ? 12 : 0)
   const d = new Date(year, month, +m[1], h, m[5] ? +m[5] : 0)
   if (d.getMonth() !== month || d.getTime() > now + 86_400_000) return undefined
-  return Math.min(d.getTime(), now)
+  const at = Math.min(d.getTime(), now)
+  return { at, until: m[4] ? at : Math.min(addDays(at, 1), now) }
+}
+/** Stands in for the ID in an SMS that has none, so that it can't be added twice either. */
+const mark = (text: string) => {
+  let h = 0
+  for (const c of text.replace(/\s+/g, '')) h = (Math.imul(h, 31) + c.codePointAt(0)!) | 0
+  return 'SMS' + (h >>> 0).toString(36).toUpperCase()
 }
 
 const MERCHANTS: [RegExp, ExpenseCategory][] = [
@@ -62,15 +72,17 @@ const guess = (party: string | undefined): ExpenseCategory | undefined =>
   party ? MERCHANTS.find(([re]) => re.test(party))?.[1] : undefined
 
 const provider = (t: string): WalletKind => {
+  // "Your A/C 123***456 is debited for Nagad" is about the bank's own account. A phone number is not one of those.
+  if (/\bA\/?C\b(?: ?No)?[\s.:#]*(?!01\d{9})[\d*X]{3}/i.test(t) && /\b(debited|credited)\b/i.test(t)) return 'bank'
   if (/nagad|TxnID:|Uddokta/i.test(t) && !/bkash/i.test(t)) return 'nagad'
   if (/\bupay\b/i.test(t)) return 'upay'
-  if (/\brocket\b/i.test(t) && !/A\/C.*(debited|credited)/i.test(t)) return 'rocket'
+  if (/\brocket\b/i.test(t)) return 'rocket'
   if (/A\/?C\b|card|debited|credited|withdrawal|deposit\s*$|Cash WD|\bEBL\b|\bMDB\b/i.test(t) && !/bKash account|iBanking|Fee Tk .*Balance Tk .*TrxID/is.test(t) && !/TrxID/i.test(t)) return 'bank'
   return 'bkash'
 }
 
 const clean = (s: string | undefined) =>
-  s?.replace(/\s+/g, ' ').replace(/[-\s]*RM\d+$/i, '').replace(/[.,\s]+$/, '').trim() || undefined
+  s?.replace(/\s+/g, ' ').replace(/[-\s]*RM\d+$/i, '').replace(/[.,\s]+$/, '').trim().slice(0, 60) || undefined
 
 export const parseSms = (raw: string, now = Date.now()): SmsResult | null => {
   const text = toEnDigits(raw).replace(/\u00a0/g, ' ').replace(/\r/g, '').trim()
@@ -80,14 +92,18 @@ export const parseSms = (raw: string, now = Date.now()): SmsResult | null => {
   if (/has failed|unsuccessful|was declined|has been reversed|min(imum)? due|T&C|terms apply/i.test(text)) return null
 
   const who = provider(text)
-  const fee = find(text, `(?:Fee|Charge)\\s*:?\\s*${CUR}${NUM}`)
+  const fee = find(text, `(?:Fee|\\bCharge)\\s*:?\\s*${CUR}${NUM}`)
   const balance = find(text, `(?:Balance|C\\/B|\\bBal)\\b\\s*(?:is)?\\s*:?\\s*${CUR}${NUM}`) ?? find(text, `${CUR}${NUM}\\s+Balance`)
-  const trx = text.match(/(?:TrxID|TxnID|Txn ?ID|Trx ?ID|Ref)\s*:?\s*([A-Z0-9]{8,})\b/i)?.[1]?.toUpperCase()
-  const base = { provider: who, ...(fee ? { fee } : {}), balance, trx, at: when(text, now) }
+  // "Ref" is often the sender's own words, which can repeat, so it only counts when there is no real ID.
+  const id = (text.match(/(?:Trx|Txn) ?ID\s*:?\s*([A-Z0-9]{8,})\b/i) ?? text.match(/\bRef\s*:?\s*((?=[A-Z]*\d)[A-Z0-9]{8,})\b/i))?.[1]?.toUpperCase()
+  const time = when(text, now)
+  // Without an ID, a balance or the exact time it could just as well be a second payment of the same amount.
+  const trx = id ?? (balance !== undefined || (time && time.until === time.at) ? mark(text) : undefined)
+  const base = { provider: who, ...(fee ? { fee } : {}), balance, trx, ...time }
 
   // The amount is the first figure that isn't the fee or the balance.
   const body = text
-    .replace(new RegExp(`(?:Fee|Charge|Balance|C\\/B|\\bBal)\\b\\s*(?:is)?\\s*:?\\s*${CUR}${NUM}`, 'gi'), ' ')
+    .replace(new RegExp(`(?:Fee|\\bCharge|Balance|C\\/B|\\bBal)\\b\\s*(?:is)?\\s*:?\\s*${CUR}${NUM}`, 'gi'), ' ')
     .replace(new RegExp(`${CUR}${NUM}\\s+Balance`, 'gi'), ' ')
   const amount = find(body, `${CUR}${NUM}`)
   if (!amount) return null
@@ -126,7 +142,7 @@ export const parseSms = (raw: string, now = Date.now()): SmsResult | null => {
     return expense(to)
   }
   if (/debited|withdrawal/i.test(text)) {
-    return expense(text.match(/(?:Transfer to|for)\s+([^\n.]+?)(?=\.|\n|$)/i)?.[1])
+    return expense(text.match(/(?:Transfer to|for)\s+([^\n.]+?)(?=\s+on \d|\.|\n|$)/i)?.[1])
   }
   return null
 }

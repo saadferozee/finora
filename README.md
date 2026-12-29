@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/bismillah.svg" width="150" alt="بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ"></p>
+<p align="center"><img src="docs/images/bismillah.svg" width="100%" alt="بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ"></p>
 
 <p align="center"><a href="https://saadferozee.github.io/finora/"><picture>
   <source media="(max-width: 700px)" srcset="docs/images/hero-tall.webp">
@@ -64,13 +64,24 @@ Tap **+**, type the amount, tap what it was. That's all.
 - **Paste SMS.** Copy a payment SMS and tap **Paste SMS**. The amount, charge, wallet and category fill themselves in, and the same SMS is never added twice. On Android you can also share the SMS straight to Finora.
 - **Wallets that look like yours.** Cash, bKash, Nagad, Rocket, Upay, savings and 31 banks with their logos. Yours isn't there? Type its name.
 - **Kept aside.** Savings stay out of the daily number, so they don't look like spending money.
-- **Last 7 days and money flow.** Swipe the card on the first page. One side is your week, the other is the whole month: what came in, where it went, what's left.
-- **The month.** Day by day or over six months, sorted into things we really spend on, like Bazar, Cha-nasta, Transport and Adda.
+- **Last 7 days and money flow.** Swipe the card on the first page. One side is your week, the other is the whole month: what came in, where it went, what's left. Keep swiping and it goes round.
+- **The month in one picture.** Spent and got in one chart, with last month as a dotted line. Slide your finger along it to see any day, or look at six months at once. Below it, everything is sorted into things we really spend on, like Bazar, Cha-nasta, Transport and Adda.
 - **Bills.** Rent, WiFi, mess. They're set aside before you can spend them.
 - **Dhar.** Who owes you, whom you owe, and a polite reminder that's ready to send.
+- **Light or dark.** It looks like your phone does. Or pick one in Settings.
 - **Undo.** Wrong tap? Take it back.
 
 </details>
+
+## New in 1.2.0
+
+- **A bigger +, right on top.** Under it, the page you're on stands out a little.
+- **Your month as waves.** What you spent and what you got, in one chart.
+- **Left for today always comes first.** Swipe either way and the card goes round.
+- **It matches your phone.** Dark phone, dark Finora. Had it before? Pick **Auto** in Settings.
+- **About 40 bugs, gone.**
+
+[Everything that's new](https://github.com/saadferozee/finora/releases/tag/v1.2.0)
 
 ## Get it
 
@@ -82,7 +93,7 @@ Tap **+**, type the amount, tap what it was. That's all.
 
 It isn't in the Play Store or App Store yet, so Android asks you to allow it first.
 
-**Have the old version?** On Android, install the new one over it. Don't uninstall first, because that deletes your entries. On iPhone, close Finora and open it again.
+**Have the old version?** On Android, install the new one over it. Don't uninstall first, because that deletes your entries. On iPhone, close Finora and open it again, twice if needed.
 
 ## Fair questions
 
@@ -130,8 +141,10 @@ Three short steps: where you keep your money, how much is there, and what comes 
 
 ## Still early
 
-This is version 1.1.0. It was tested in the engines behind Chrome and Safari and on a simulated Android phone, but not on real phones yet. If something looks off on yours, [tell us](https://github.com/saadferozee/finora/issues). A screenshot helps a lot. Tap the eye first, so your balance stays yours.
+This is version 1.2.0. It was tested on a computer, in the engines behind Chrome, Safari and older Android phones, but not on real phones yet. If something looks off on yours, [tell us](https://github.com/saadferozee/finora/issues). A screenshot helps a lot. Tap the eye first, so your balance stays yours.
 
 Want to write about Finora or promote it? See the [marketing notes](docs/MARKETING.md). Want to build on it? See the [developer notes](docs/DEVELOPMENT.md).
 
 <sub>The screens are real. The people and amounts in them are made up. bKash, Nagad, Rocket, Upay and the banks own their names and logos, and Finora isn't connected to any of them.</sub>
+
+<p align="center">Owned by <a href="https://github.com/saadferozee"><b>Saad Ferozee</b></a></p>

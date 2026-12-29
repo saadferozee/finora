@@ -13,7 +13,7 @@ const INCOME = ['salary', 'pocket', 'tuition', 'freelance', 'remittance', 'gift'
 const BILLS = ['rent', 'wifi', 'mess', 'electricity', 'dps', 'fees', 'subscription', 'home', 'custom']
 
 const okWallet = (w: unknown): w is Wallet =>
-  isObj(w) && str(w.id) && oneOf(w.kind, KINDS) && str(w.name) && int(w.base) && typeof w.spendable === 'boolean' && int(w.order) && (w.bank === undefined || str(w.bank))
+  isObj(w) && str(w.id) && oneOf(w.kind, KINDS) && str(w.name) && int(w.base) && typeof w.spendable === 'boolean' && int(w.order) && (w.bank === undefined || str(w.bank)) && (w.known === undefined || int(w.known))
 
 const okTxn = (t: unknown): t is Txn => {
   if (!isObj(t) || !str(t.id) || !int(t.amount) || t.amount < 0 || !str(t.walletId) || !int(t.at)) return false

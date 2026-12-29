@@ -4,7 +4,7 @@
  * The app's clock and every animation in it are moved on by hand, one frame at a time, so no frame is ever
  * missed. Each frame goes on a board with a caption, and only what changed since the last one is stored.
  */
-import { CORNER, CSS, H, NOW, TOP, W, app, browser, draw, finish, mark, paged, statusBar, write } from './studio.mjs'
+import { CORNER, CSS, H, NAV, NOW, TOP, W, app, browser, draw, finish, mark, paged, statusBar, write } from './studio.mjs'
 
 const FPS = 30
 /** Two boards: one for computers, one for phones. x, y and k place the phone's screen. */
@@ -69,18 +69,18 @@ const tap = async (target, after = 0) => {
   dot = null
   await hold(after)
 }
-const nav = (i) => p.locator(`.nav > .nav-b:nth-child(${i})`), key = (k) => p.locator('.key', { hasText: new RegExp(`^${k}$`) })
-const swipe = async () => {
-  const box = p.locator('.slides'), b = await box.boundingBox(), y = b.y + b.height * 0.62, far = 200
-  const to = (left, free) => box.evaluate((el, [left, free]) => { el.style.scrollSnapType = free ? 'none' : ''; el.scrollLeft = left }, [left, free])
-  const start = await box.evaluate((el) => el.scrollLeft), ease = (k) => k * k * (3 - 2 * k), out = (k) => 1 - (1 - k) ** 3
-  dot = { x: b.x + b.width * 0.8, y, on: 0 }
-  const x = dot.x
+const nav = (name) => p.locator(NAV[name]), key = (k) => p.locator('.key', { hasText: new RegExp(`^${k}$`) })
+/** A finger that slides over something: from and to are shares of its width. The app does the rest, as it would for a real one. */
+const slide = async (target, from, to, frames, ease) => {
+  const b = await target.boundingBox(), at = (k) => b.x + b.width * (from + (to - from) * ease(k)), y = b.y + b.height * 0.62
+  dot = { x: at(0), y, on: 0 }
   await fade(1, 3)
-  for (let i = 1; i <= 9; i++) { const d = far * ease(i / 9); dot.x = x - d; await to(start + d, true); await frame() }
-  for (let i = 1; i <= 15; i++) { dot.on = Math.max(0, 1 - i / 4); await to(start + far + (b.width - far) * out(i / 15), true); await frame() }
+  await p.mouse.move(at(0), y)
+  await p.mouse.down()
+  for (let i = 1; i <= frames; i++) { dot.x = at(i / frames); await p.mouse.move(dot.x, y); await frame() }
+  await p.mouse.up()
+  await fade(0, 4)
   dot = null
-  await to(start + b.width, false)
 }
 
 try {
@@ -88,13 +88,13 @@ try {
   await p.waitForFunction(() => document.fonts.status === 'loaded')
   for (let i = 0; i < 60 && await p.evaluate(() => !!document.getElementById('launch')); i++) await frame()
   await hold(850)
-  say = 'plus'; await tap(nav(3), 560)
+  say = 'plus'; await tap(nav('add'), 560)
   say = 'type'; await tap(key(1)); await tap(key(8)); await tap(key(5), 260)
   say = 'what'; await tap(p.locator('.cat-b', { hasText: 'Food' }), 420)
   say = 'done'; await hold(1500)
-  say = 'flow'; await swipe(); await hold(1500)
-  say = 'wallets'; await tap(nav(4), 1500)
-  say = 'month'; await tap(nav(2), 1900)
+  say = 'flow'; await slide(p.locator('.slides'), 0.8, 0.25, 8, (k) => k ** 1.6); await hold(1900)
+  say = 'wallets'; await tap(nav('wallets'), 1500)
+  say = 'month'; await tap(nav('month'), 1300); await slide(p.locator('.graph'), 0.97, 0.36, 26, (k) => k * k * (3 - 2 * k)); await hold(1100)
   say = 'open'
   await queue
   await Promise.all(boards.map((b) => b.end()))
@@ -115,7 +115,7 @@ async function makeBoard(name, { w, h, x, y, k, say, brand, lines }) {
     c.width = o.w; c.height = o.h
     g.imageSmoothingQuality = 'high'
     const phone = [o.x, o.y, o.W * o.k, o.H * o.k].map(Math.round)
-    let last, said = { now: null, was: null, k: 1 }
+    let last, wide = 0, said = { now: null, was: null, k: 1 }
     const text = (s, alpha, dy) => {
       if (!s || alpha <= 0) return
       const rows = o.lines === 1 ? [s.replace('|', ' ')] : s.split('|'), { x, y, size, line, middle } = o.say
@@ -124,7 +124,10 @@ async function makeBoard(name, { w, h, x, y, k, say, brand, lines }) {
       g.font = `700 ${size}px Sans`
       g.letterSpacing = `${-0.062 * size}px`
       g.textBaseline = 'alphabetic'
-      rows.forEach((r, i) => g.fillText(r, x, y + dy + (middle ? size * 0.36 - (rows.length - 1) * line / 2 : size * 0.36) + i * line))
+      rows.forEach((r, i) => {
+        g.fillText(r, x, y + dy + (middle ? size * 0.36 - (rows.length - 1) * line / 2 : size * 0.36) + i * line)
+        wide = Math.max(wide, g.measureText(r).width)
+      })
       g.globalAlpha = 1
     }
     const encode = async (x, y, w, h, q) => {
@@ -192,8 +195,8 @@ async function makeBoard(name, { w, h, x, y, k, say, brand, lines }) {
       g.globalAlpha = 1 - k
       g.drawImage(old, 0, 0)
       g.globalAlpha = 1
-      // The captions and the phone, but not the corners: those are see-through.
-      const x = o.say.x & ~1, y = Math.min(o.y, o.say.y - o.say.size) & ~1, w = Math.round(o.x + o.W * o.k) + 2 - x, h = Math.round(o.y + o.H * o.k) + 2 - y
+      // The captions, even the longest one, and the phone, but not the corners: those are see-through.
+      const x = o.say.x & ~1, y = Math.min(o.y, o.say.y - o.say.size) & ~1, w = Math.round(Math.max(o.x + o.W * o.k, o.say.x + wide)) + 2 - x, h = Math.round(o.y + o.H * o.k) + 2 - y
       return { x, y, w, h, data: await encode(x, y, w, h, o.quality) }
     }
     window.still1 = () => encode(0, 0, o.w, o.h, 0.86)

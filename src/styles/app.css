@@ -10,23 +10,26 @@
   --ink: #161618; --ink-2: #4d4e55; --ink-3: #595a62;
   --char-a: #56575f; --char-b: #3d3e45; --on-char: #fff;
   --tick: #a3a4ac; --tick-soft: #bfc0c7; --tick-on: #3b3b3e;
+  /* Money that came in. --dot is the ring round a point of a chart: the colour of the card under it. */
+  --got: #9c7a34; --got-fill: #d8b768; --got-2: #e8d6a8; --on-got: #161618; --dot: #f1f1f5;
   --bad: #9c3a1b; --hair: rgb(22 22 24 / .1);
   --lift: 0 1px 2px rgb(40 42 55 / .08), 0 6px 16px rgb(40 42 55 / .1);
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
-  --nav-b: clamp(44px, 6.3dvh, 54px); --nav-g: clamp(6px, 1.4dvh, 13px);
+  /* How wide the nav's bar is, and the coin on it. The rest of the nav follows from that (src/lib/dock.ts). */
+  --nav-b: clamp(46px, 6.56dvh, 56px);
   /* --screen-r is how round the phone's own corners are (src/lib/screen.ts). The rounder they are, the more room the nav needs.
      --gap is the one space used everywhere: round the page, round the nav, and between the two. Above the page it can be
      smaller (--gap-t), because the phone's clock already has a strip of its own there. */
-  --screen-r: 0px; --gap: clamp(8px, calc((var(--screen-r) - var(--nav-b) / 2 - 7px) * .5), 12px); --gap-t: var(--gap);
+  --screen-r: 0px; --gap: clamp(8px, calc((var(--screen-r) - var(--nav-b) / 2) * .5), 13px); --gap-t: var(--gap);
   /* Curves. One inside another shares its centre: its radius is the outer one less the space between them. So everything
      follows from the phone's own corners. Phone > page > card, phone > pop-up > key, and page > pocket > nav > button.
      The page turns in above the nav with that same curve (Frame.tsx). Low cards stop at 28px (--tile-r), or a very round
      phone would turn them into pills. Anything one line high is a full pill, which is always half its height. */
-  --panel-r: max(36px, calc(var(--screen-r) - var(--gap)));
+  --panel-r: calc(max(44px, var(--screen-r)) - var(--gap));
   --card-r: calc(var(--panel-r) - 12px); --tile-r: min(var(--card-r), 28px);
   --air: 14px; --pop-r: max(30px, calc(var(--screen-r) - var(--air))); --pop-pad: 14px; --key-r: calc(var(--pop-r) - var(--pop-pad));
   --ease: cubic-bezier(.29, .4, .15, 1); --ease-io: cubic-bezier(.45, 0, .55, 1);
-  --gauge: var(--tick-on); --flow: #cfd0d8; --glow: transparent; --hero: linear-gradient(#ededf1, #e2e3e8); --scrim: rgb(40 41 50 / .4);
+  --gauge: var(--char-b); --flow: #cfd0d8; --glow: transparent; --hero: linear-gradient(#ededf1, #e2e3e8); --scrim: rgb(40 41 50 / .4);
   --pop: 0 2px 6px rgb(30 32 45 / .08), 0 18px 44px rgb(30 32 45 / .22);
   --sans: 'Instrument Sans Variable', 'Anek Bangla Variable', system-ui, sans-serif;
   --serif: 'Newsreader', 'Anek Bangla Variable', Georgia, serif;
@@ -43,6 +46,7 @@
   --ink: #fbf3e4; --ink-2: #d0c3b0; --ink-3: #ad9f8c;
   --char-a: #fff4dd; --char-b: #ecd9b6; --on-char: #231c14;
   --tick: #857866; --tick-soft: #5d5246; --tick-on: #f7e6c4;
+  --got: #dfa040; --got-fill: #c98e36; --got-2: #785829; --on-got: #231c14; --dot: #342c25;
   --bad: #ffab8a; --hair: rgb(255 236 208 / .11);
   --lift: 0 1px 2px rgb(0 0 0 / .3), 0 6px 16px rgb(0 0 0 / .28);
   --gauge: url(#cream); --flow: #594e42; --glow: rgb(255 196 148 / .09); --hero: linear-gradient(#463c33, #2f2822 46%); --scrim: rgb(4 3 2 / .6);
@@ -70,14 +74,14 @@ svg { flex: none; display: block; }
 
 /* ---- Starting up: the logo opens into the page (src/lib/launch.ts, and index.html) ---- */
 /* Under the logo screen nothing moves yet, as nobody would see it. */
-.held :is(.content, .welcome, .g-fill) { animation-play-state: paused !important; }
+.held :is(.content, .welcome, .g-fill, .pour, .now) { animation-play-state: paused !important; }
 /* The logo screen draws its own until it is gone. The real nav can be tapped all the same. */
 .landing #root :is(.nav, .outline .line, .brand .mark) { opacity: 0; }
 /* The frame goes over the page, and the nav over the frame. */
 #launch.opens { z-index: auto; background: none; }
 #launch.opens > svg { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; translate: none; }
 #launch .frame { fill-rule: evenodd; } #launch .line { fill: none; stroke: var(--outline); stroke-width: 1.25; }
-.coin { position: absolute; z-index: 4; border-radius: 50%; background: linear-gradient(135deg, var(--c), var(--d) 55%, var(--e)); }
+.coin { position: absolute; z-index: 4; left: 0; top: 0; border-radius: 50%; background: linear-gradient(135deg, var(--c), var(--d) 55%, var(--e)); }
 
 /* ---- Shell, panel and the pocket ---- */
 #root { height: 100%; }
@@ -112,28 +116,23 @@ svg { flex: none; display: block; }
 .outline { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
 /* One soft line all the way round, in a tone of the page. A bright line here is hard on the eyes. */
 .outline .pocket-fill { fill: var(--shell); } .outline .line { fill: none; stroke: var(--outline); stroke-width: 1.25; }
+#bar stop { stop-color: var(--dock-a); } #bar stop + stop { stop-color: var(--dock-b); }
 
-/* ---- Navigation: vertical, lower right ---- */
-.nav {
-  position: absolute; right: var(--gap); bottom: var(--gap); z-index: 10;
-  display: flex; flex-direction: column; gap: var(--nav-g); padding: 7px; border-radius: 99px;
-  background: linear-gradient(var(--dock-a), var(--dock-b));
-  box-shadow: inset 0 0 0 1px var(--dock-line);
-}
-.nav-b {
-  position: relative; width: var(--nav-b); height: var(--nav-b); border-radius: 50%; display: grid; place-items: center;
-  background: var(--raised); box-shadow: 0 1px 2px rgb(40 42 55 / .1); transition: color .4s var(--ease-io);
-}
-/* One dark disc that glides to the open page. Icons ride above it, and it passes under +. */
-.nav-on {
-  position: absolute; z-index: 1; left: 7px; top: 7px; width: var(--nav-b); height: var(--nav-b); border-radius: 50%; pointer-events: none;
-  background: linear-gradient(150deg, var(--char-a), var(--char-b)); box-shadow: 0 3px 10px rgb(40 42 55 / .2);
-  transform: translateY(calc(var(--i) * (var(--nav-b) + var(--nav-g)))); transition: transform .6s var(--ease);
-}
-.nav-b > svg { position: relative; z-index: 2; transition: scale .4s var(--ease); }
+/* ---- Navigation: the +, and a slim bar under it, lower right ---- */
+/* The bar's shape and the place of everything come from src/lib/dock.ts, as the bar opens up for the coin of the open page. */
+.nav { position: absolute; right: var(--gap); bottom: var(--gap); z-index: 10; pointer-events: none; }
+.nav-bar { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: url(#bar); stroke: var(--dock-line); }
+.nav-b { position: absolute; z-index: 1; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; }
+.nav-b > svg { transition: scale .4s var(--ease); }
 .nav-b:active > svg { scale: .84; transition-duration: .12s; }
-.nav-b[aria-current] { color: var(--on-char); }
-.nav-add { z-index: 3; background: radial-gradient(110% 80% at 105% 0, rgb(255 255 255 / .85) 30%, transparent 62%), linear-gradient(140deg, #efe8d3, #d3c8a8); color: #1a1a1c; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .8), var(--lift); }
+.nav-b:not(.nav-add, [aria-current]):focus-visible { outline-offset: -5px; }
+/* One dark coin that glides to the open page, with a light copy of every icon. */
+.nav-on {
+  position: absolute; z-index: 2; left: 0; top: 0; width: var(--nav-b); height: var(--nav-b); border-radius: 50%; overflow: hidden;
+  background: linear-gradient(150deg, var(--char-a), var(--char-b)); color: var(--on-char); box-shadow: 0 3px 10px rgb(40 42 55 / .2);
+}
+.nav-on b { position: absolute; left: 0; top: 0; } .nav-on i { position: absolute; left: -10.5px; top: -10.5px; }
+.nav-add { z-index: 3; left: 0; top: 0; background: radial-gradient(110% 80% at 105% 0, rgb(255 255 255 / .85) 30%, transparent 62%), linear-gradient(140deg, #efe8d3, #d3c8a8); color: #1a1a1c; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .8), var(--lift); }
 :root[data-theme='dark'] .nav-add { background: radial-gradient(110% 80% at 105% 0, rgb(255 255 255 / .6) 20%, transparent 60%), linear-gradient(140deg, #ffe2c4, #ffb48c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35), var(--lift); }
 .nav-l {
   position: absolute; right: calc(100% + 14px); padding: 6px 12px; border-radius: 99px; white-space: nowrap; font-size: 13px;
@@ -143,10 +142,13 @@ svg { flex: none; display: block; }
 @media (hover: hover) { .nav-b:hover .nav-l, .nav-b:focus-visible .nav-l { opacity: 1; translate: 0 0; } }
 
 /* ---- Shared pieces ---- */
-.head { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0 6px 4px; }
+.head { --h: 31px; display: flex; align-items: flex-start; gap: 8px; padding: 4px 0 6px 4px; }
 .head > div { flex: 1; min-width: 0; }
-.head h1 { font-size: 31px; line-height: 1.08; letter-spacing: -.045em; font-weight: 600; white-space: nowrap; }
+.head h1 { font-size: var(--h); line-height: 1.08; letter-spacing: -.045em; font-weight: 600; white-space: nowrap; }
 .head p { color: var(--ink-2); font-size: 13.5px; white-space: nowrap; margin-top: 2px; }
+/* An amount as a title. A long one gets smaller, so it stays clear of the buttons. */
+.head > .all { container-type: inline-size; } .head .all h1 { font-size: min(var(--h), calc(200cqi / var(--n))); line-height: calc(var(--h) * 1.08); } :lang(bn) .head .all h1 { font-size: min(var(--h), calc(176cqi / var(--n))); }
+.head .pill { box-shadow: 0 1px 2px rgb(40 42 55 / .08); }
 .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); box-shadow: 0 1px 2px rgb(40 42 55 / .08); flex: none; }
 /* Down at once, back up gently. */
 .round, .pill, .chip, .tap, .row, .w-row, .key, .cat-b, .w-dot, .bank-b, .kind, .bal { transition: scale .4s var(--ease), background-color .25s var(--ease-io), opacity .25s var(--ease-io), box-shadow .25s var(--ease-io); }
@@ -232,6 +234,19 @@ button.row:active { background: var(--raised-2); }
 :root[data-theme='dark'] .pearl .disc:not(:has(.logo)) { background: rgb(255 240 215 / .12); color: var(--card-ink); box-shadow: inset 0 0 0 1px rgb(255 240 215 / .16); }
 .card-chip { display: block; }
 
+/* ---- Metal: for bars ----
+   Lit from above, bright at the top and darker at the foot, with the same bands of light as the cards. Gold is money that
+   comes in or stays, dark is money to use or to give back, as in the charts. */
+.rod, .stream-in > span::before {
+  background: linear-gradient(112deg, transparent 30%, rgb(255 255 255 / var(--band)) 46%, transparent 50%, transparent 58%, rgb(255 255 255 / var(--band)) 63%, transparent 78%) 50% 0 / max(100%, 96px) 100%,
+    linear-gradient(rgb(255 255 255 / var(--lit)), transparent 60%, rgb(0 0 0 / .13)), var(--c);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / var(--lit)), inset 0 -1px 0 rgb(0 0 0 / .18), var(--under, 0 0 #0000);
+}
+.rod { --c: var(--char-b); --lit: .34; --band: .15; border-radius: 99px; } .rod.gold { --c: var(--got-fill); }
+.rod.gold, .tone-in1, .tone-in2 { --lit: .62; --band: .42; } .tone-had, .tone-other { --lit: .6; --band: .5; }
+:root[data-theme='dark'] .rod { --lit: .5; --band: .4; } :root[data-theme='dark'] :is(.rod.gold, .tone-in1) { --lit: .42; --band: .22; }
+:root[data-theme='dark'] :is(.tone-in2, .tone-had, .tone-other) { --lit: .18; --band: .11; }
+
 /* ---- Cash: paper, not plastic ----
    Our own drawing of a taka note: wavy engraving, a shapla, a thread. Not a copy of a real one. */
 .k-cash {
@@ -297,34 +312,36 @@ button.row:active { background: var(--raised-2); }
 .fan-card.l :is(svg:not(.card-chip), .letter, .logo), .fan-card.r em { visibility: hidden; }
 .fan-card em { font-family: var(--serif); font-size: 13.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; }
 .hero-glass { position: relative; z-index: 10; height: 210px; padding: 0; background: var(--hero); overflow: hidden; display: flex; flex-direction: column; }
-/* One frame, three slides. The glass stays, and what is on it moves. */
-.slides { container: slides / size; flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; user-select: none; -webkit-user-select: none; }
-.slides::-webkit-scrollbar { display: none; }
-.slide { --px: 16px; --used: 94px; flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; padding: 13px var(--px) 25px; text-align: center; scroll-snap-align: start; scroll-snap-stop: always; }
+/* One frame, three slides. The glass stays, and what is on it moves (src/ui/Slides.tsx). It is not a scroller. */
+.slides { container: slides / size; position: relative; flex: 1; min-height: 0; overflow: clip; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+.slide-row { position: absolute; inset: 0; }
+.slide { --px: 16px; --used: 94px; position: absolute; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; padding: 13px var(--px) 25px; text-align: center; }
 .slide:focus-visible { outline-offset: -4px; border-radius: inherit; }
 .dots { position: absolute; left: 50%; bottom: -3px; translate: -50% 0; display: flex; }
 .dots button { width: 34px; height: 34px; margin: 0 -7px; display: grid; place-items: center; }
 .dots i { width: 6px; height: 6px; border-radius: 9px; background: var(--tick); transition: width .4s var(--ease), background-color .4s var(--ease-io); }
 .dots [aria-current='true'] i { width: 16px; background: var(--char-b); }
 /* Last 7 days */
-.week { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, 1fr); padding-top: 8px; }
-.week > span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
-.week small { font-size: 11.5px; line-height: 16px; height: 16px; white-space: nowrap; }
-.week i { width: 58%; max-width: 30px; height: calc((100% - 38px) * max(var(--h), .03)); margin: 2px 0 4px; border-radius: 8px; transform-origin: 50% 100%; background: linear-gradient(var(--tick), var(--tick-soft)); }
-.week em { font-size: 12px; line-height: 16px; color: var(--ink-2); }
-.week .on i { background: linear-gradient(var(--char-a), var(--char-b)); } .week .on em { color: var(--ink); font-weight: 600; }
+.week { position: relative; flex: 1; min-height: 0; margin: 4px 0 20px; }
+.week small { position: absolute; translate: -50% calc(-100% - 7px); font-size: 11.5px; line-height: 16px; font-weight: 600; color: var(--ink); white-space: nowrap; text-shadow: 0 0 2px var(--dot), 0 0 3px var(--dot), 0 0 5px var(--dot); }
+.week em { position: absolute; top: calc(100% + 4px); translate: -50% 0; font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--ink-2); }
+.week .on { color: var(--ink); font-weight: 600; }
+.week .pour { -webkit-mask: linear-gradient(transparent, #000 16px); mask: linear-gradient(transparent, #000 16px); }
 /* Money flow: a block for each kind of money that came in, meeting in one stream that opens out to a short list. */
 .stream { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; margin-top: 8px; }
 .stream-in { position: relative; } .stream-in > * { position: absolute; }
 .stream-in svg { inset: 0; width: 100%; height: 100%; }
-.stream-in > span { container-type: inline-size; left: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 0 0 11px; text-align: left; white-space: nowrap; color: var(--on, var(--ink)); } .stream-in rect { fill: var(--c); }
+.stream-in > span { container-type: inline-size; isolation: isolate; left: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 0 0 11px; text-align: left; white-space: nowrap; color: var(--on, var(--ink)); } .stream-in rect { fill: var(--c); }
+/* A block is a plate of metal, and it melts into its stream. Half a pixel larger than what is drawn under it, as browsers move
+   something that fades to a whole pixel, and then a line of the flat block would show. */
+.stream-in > span::before { content: ''; position: absolute; z-index: -1; inset: -.5px 0 -.5px -.5px; border-radius: 11.5px 0 0 11.5px; -webkit-mask: linear-gradient(90deg, #000 55%, transparent); mask: linear-gradient(90deg, #000 55%, transparent); }
 /* A long amount gets smaller, so it stays on its own block. */
 .stream-in b { --most: 17px; font-size: clamp(12px, calc(176cqi / var(--n)), var(--most)); letter-spacing: -.04em; line-height: 1.12; } :lang(bn) .stream-in b { font-size: clamp(12px, calc(158cqi / var(--n)), var(--most)); } .stream-in small { font-size: 12px; line-height: 1.25; color: inherit; overflow: hidden; text-overflow: ellipsis; }
 .stream-to { position: relative; display: grid; grid-template-columns: auto; }
 .stream-to > span { grid-area: 1 / 1; position: relative; height: 0; display: flex; align-items: center; justify-content: space-between; gap: 9px; white-space: nowrap; }
 .stream-to b { font-size: 14px; letter-spacing: -.03em; } .stream-to .on small { color: var(--ink); font-weight: 600; }
 .stream stop { stop-color: var(--c); }
-.tone-in1 { --c: var(--char-b); --on: var(--on-char); } .tone-in2 { --c: var(--tick); } .tone-had { --c: var(--flow); } .tone-other { --c: var(--tick-soft); }
+.tone-in1 { --c: var(--got-fill); --on: var(--on-got); } .tone-in2 { --c: var(--got-2); } .tone-had { --c: var(--flow); } .tone-other { --c: var(--tick-soft); }
 .tone-out { --c: var(--tick); } .tone-left { --c: var(--char-b); }
 @container slides (max-height: 236px) { .stream-in b { --most: 15px; } .stream-in small { font-size: 11.5px; line-height: 1.15; } .stream-to b { font-size: 13px; } }
 /* Beside the nav on a very short phone the card is narrow. */
@@ -332,14 +349,14 @@ button.row:active { background: var(--raised-2); }
   .stream { column-gap: 6px; } .stream-to > span { gap: 6px; } .stream-to b { font-size: 12.5px; } .stream-to small { font-size: 11.5px; }
   .stream-in > span { padding-left: 8px; } .stream-in b { --most: 14px; } .stream-in small { font-size: 11px; }
 }
+/* On the smallest ones an amount is longer than its plate, so it brings a patch of the metal along. */
+@container slides (max-width: 230px) { :is(.stream-in, :lang(bn) .stream-in) > span > b { font-size: clamp(10.5px, calc(158cqi / var(--n)), 14px); text-shadow: 0 0 2px var(--c), 0 0 4px var(--c), 0 0 6px var(--c); } }
 .flow-none { flex: 1; display: grid; place-items: center; font-size: 13.5px; color: var(--ink-2); }
 /* Each one draws itself in slowly, the first time it is seen. */
-.slide:not(.seen) :is(.week i, .week small, .stream-in, .stream-to > span) { opacity: 0; }
-.slide.seen .week i { animation: rise .8s calc(var(--i) * 45ms) var(--ease) backwards; }
-.slide.seen .week small { animation: enter .5s calc(.35s + var(--i) * 45ms) var(--ease-io) backwards; }
+.slide:not(.seen) :is(.pour, .now, .week small, .stream-in, .stream-to > span) { opacity: 0; animation: none; }
+.slide.seen :is(.week small, .now .dot) { animation: enter .5s calc(.25s + var(--i) * 90ms) var(--ease-io) backwards; }
 .slide.seen .stream-in { animation: pour 1.2s var(--ease) backwards; }
 .slide.seen .stream-to > span { animation: enter .5s .6s var(--ease-io) backwards; }
-@keyframes rise { from { transform: scaleY(.02); opacity: 0; } }
 @keyframes pour { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .hero-top { display: flex; align-items: center; justify-content: space-between; height: 26px; }
 .hero-top b { font-size: 16px; letter-spacing: -.02em; } .hero-top b + small { margin-left: 7px; }
@@ -347,9 +364,10 @@ button.row:active { background: var(--raised-2); }
 .tag.bad { background: var(--bad); color: var(--shell); }
 .gauge { container-type: inline-size; position: relative; width: min(100%, calc((100cqh - var(--used)) * 1.94)); margin: auto; }
 .gauge svg { width: 100%; height: auto; overflow: visible; }
-.g-track, .g-fill { fill: none; stroke-width: 6; stroke-linecap: round; }
-.g-track { stroke: var(--tick-soft); opacity: .7; }
-.g-fill { stroke: var(--gauge); animation: sweep 1.2s var(--ease); transition: stroke-dasharray .75s var(--ease); }
+/* A rod like the other bars, but bent. The light on it is drawn in Gauge.tsx. */
+.g-track, .g-fill { fill: none; stroke-width: 10; stroke-linecap: round; }
+.g-track { stroke: var(--hair); }
+.g-fill { animation: sweep 1.2s var(--ease); transition: stroke-dasharray .75s var(--ease); }
 @keyframes sweep { from { stroke-dasharray: 0 200; } }
 .g-t { stroke: var(--tick-soft); stroke-width: 1.6; }
 .g-t.on { stroke: var(--ink-3); }
@@ -358,7 +376,7 @@ button.row:active { background: var(--raised-2); }
 :lang(bn) .big { font-size: min(14.5cqi, calc(98cqi / var(--n))); }
 .big.bad { color: var(--bad); }
 .hero-foot { display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.hero-foot i { width: 1px; height: 11px; background: var(--ink-3); opacity: .5; }
+.hero-foot i:not(.was) { width: 1px; height: 11px; background: var(--ink-3); opacity: .5; }
 
 .ask { position: relative; padding: 15px 16px 14px; border-radius: var(--tile-r); background: var(--raised); }
 .ask b { display: block; font-size: 16px; letter-spacing: -.02em; max-width: calc(var(--narrow, 270px) - 40px); padding-right: 20px; }
@@ -369,7 +387,7 @@ button.row:active { background: var(--raised-2); }
 .ask.in { margin: 10px 0; } .ask.in p, .ask.in .btns { max-width: none; }
 
 .spent-on { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.tap { display: flex; align-items: center; gap: 7px; height: 60px; padding: 0 8px 0 9px; border-radius: 99px; background: var(--raised); min-width: 0; }
+.tap { display: flex; align-items: center; gap: 7px; height: 60px; padding: 0 5px 0 9px; border-radius: 99px; background: var(--raised); min-width: 0; }
 .tap .disc { background: var(--raised-2); } .tap b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; font-weight: 560; letter-spacing: -.03em; white-space: nowrap; }
 
 /* ---- Month ---- */
@@ -378,47 +396,52 @@ button.row:active { background: var(--raised-2); }
 .seg button[aria-pressed='true'] { color: var(--on-char); }
 .seg { position: relative; isolation: isolate; }
 .seg-thumb { position: absolute; left: 0; top: 0; border-radius: 99px; background: linear-gradient(160deg, var(--char-a), var(--char-b)); }
-.seg-thumb.slides { transition: transform .5s var(--ease), width .5s var(--ease); }
+.seg-thumb.glides { transition: transform .5s var(--ease), width .5s var(--ease); }
 .seg.small button { min-height: 36px; padding: 0 13px; font-size: 13.5px; }
-.chart-card { position: relative; padding: 14px 16px 12px; }
-.chart-card .seg { position: absolute; top: 12px; right: 12px; padding: 3px; }
-.chart-read { display: flex; flex-direction: column; height: 50px; }
-.chart-read b { font-size: 24px; line-height: 1.1; letter-spacing: -.045em; }
-.chart-read span, .chart-foot { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.plot { position: relative; height: clamp(88px, 14dvh, 132px); margin-top: 12px; padding-left: 30px; }
-.axis span { position: absolute; left: 30px; right: 0; height: 0; border-top: 1px solid var(--hair); }
-.axis em { position: absolute; left: -30px; top: -9px; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bars { position: relative; height: 100%; display: flex; touch-action: pan-y; cursor: pointer; border-radius: 6px; }
-.bar { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
-.bar i, .bundle i { height: 100%; transform-origin: 50% 100%; transition: transform .6s var(--ease); animation: rise .8s var(--ease); }
-@keyframes rise { from { transform: scaleY(0); } }
-.bar i { width: 4px; background: var(--tick); }
-.bar.on i { background: var(--tick-on); width: 6px; }
-.bundle { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0 7px; }
-.bundle i { width: 100%; background: repeating-linear-gradient(90deg, var(--tick) 0 2px, transparent 2px 5px); }
-.bundle.on i { background: repeating-linear-gradient(90deg, var(--tick-on) 0 2px, transparent 2px 5px); }
-.x-axis { position: relative; height: 18px; margin: 5px 0 6px 30px; font-size: 11.5px; color: var(--ink-3); }
-.x-axis span { position: absolute; translate: -50% 0; } .x-axis .on { color: var(--ink); font-weight: 600; }
-.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.stat { padding: 11px 16px 12px; border-radius: var(--tile-r); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line); }
-.stat b { display: block; font-size: 21px; letter-spacing: -.045em; line-height: 1.15; white-space: nowrap; }
+/* It ends right above the nav, like the card on Home (--pin is from the Frame, and the title above it takes 86px). Both views are equally high,
+   so nothing under them moves: the waves take what the rest leaves. */
+.chart-card { container: chart / inline-size; position: relative; display: flex; flex-direction: column; height: clamp(286px, calc(var(--pin, 0px) - 86px), 350px); padding: 14px 16px 13px; }
+/* On a short phone it is beside the nav at first, and narrow. Then the switch and the words beside it are a little smaller. */
+.chart-card .seg { position: absolute; top: 12px; right: 12px; padding: 3px; } .chart-card .seg button { padding: 0 clamp(9px, calc(8cqi - 14px), 13px); font-size: clamp(12.5px, 4.1cqi, 13.5px); text-align: center; }
+.chart-read { display: flex; flex-direction: column; justify-content: center; height: 38px; white-space: nowrap; }
+.chart-read b { font-size: clamp(11px, calc((228cqi - 380px) / var(--n)), 14.5px); line-height: 19px; letter-spacing: -.02em; }
+.chart-read span { font-size: clamp(11px, calc((200cqi - 332px) / var(--n)), 13px); line-height: 17px; color: var(--ink-2); }
+.chart-foot { font-size: min(13px, calc(5.5cqi - 1.8px)); line-height: 17px; color: var(--ink-2); white-space: nowrap; }
+.sums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 9px 0 17px; } .sums p { container-type: inline-size; }
+.sums small { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.3; } .sums i { width: 13px; height: 3px; border-radius: 9px; } .sums .spent i { background: var(--tick-on); } .sums .got i { background: var(--got); }
+.sums b { display: block; font-size: min(var(--sum, 23px), calc(200cqi / var(--n))); line-height: calc(var(--sum, 23px) * 1.15); letter-spacing: -.045em; white-space: nowrap; } :lang(bn) .sums b { font-size: min(var(--sum, 23px), calc(176cqi / var(--n))); }
+.plot { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; margin-bottom: 22px; } .chart-foot { margin-top: 8px; }
+.axis { display: flex; flex-direction: column; justify-content: space-between; min-width: 22px; margin-block: -8px; font-size: 11.5px; line-height: 16px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.graph { --line: linear-gradient(var(--hair), var(--hair)) no-repeat; position: relative; min-width: 0; border-radius: 2px; background: var(--line) 0 0 / 100% 1px, var(--line) 0 50% / 100% 1px, var(--line) 0 100% / 100% 1px; }
+.graph[role='slider'] { touch-action: pan-y pinch-zoom; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; } .graph:focus-visible { outline-offset: 6px; }
+:is(.graph, .week) > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.graph em { position: absolute; top: calc(100% + 6px); translate: -50% 0; font-size: 11.5px; line-height: 16px; color: var(--ink-3); white-space: nowrap; transition: opacity .2s var(--ease-io); }
+.graph .on { color: var(--ink); font-weight: 600; } .graph > .on { left: 0; } .graph .off { opacity: 0; }
+.graph button { position: absolute; inset-block: -8px -24px; width: calc(100% / 6); border-radius: 12px; } .graph button em { top: auto; bottom: 2px; left: 50%; }
+.wave { fill: none; stroke: var(--tick-on); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; } .wave.got { stroke: var(--got); stroke-width: 1.9; }
+.wave.before { stroke: var(--ink-3); stroke-width: 1.7; stroke-dasharray: .1 4.8; }
+.pour stop { stop-color: var(--tick-on); stop-opacity: .62; } .pour stop + stop { stop-opacity: .05; } .pour .got stop { stop-color: var(--got-fill); stop-opacity: .85; } .pour .got stop + stop { stop-opacity: .12; }
+.pour.open { -webkit-mask: linear-gradient(90deg, #000 var(--open), rgb(0 0 0 / .34) calc(var(--open) + 14px)); mask: linear-gradient(90deg, #000 var(--open), rgb(0 0 0 / .34) calc(var(--open) + 14px)); }
+.dot { fill: var(--tick-on); stroke: var(--dot); stroke-width: 2.4; } .dot.got { fill: var(--got); }
+.now line { stroke: var(--tick-on); stroke-opacity: .4; } .now :is(line, .dot), .graph > .on { transition: transform .2s var(--ease), opacity .2s var(--ease-io); }
+/* A chart draws itself in, and then its points come up. On a slide it waits until it is seen. */
+.pour { animation: pour 1.2s var(--ease) backwards; } .chart-card .now { animation: enter .5s .5s var(--ease-io) backwards; }
+/* The same dots as the line for the time before. */
+.chart-foot i, .was { flex: none; display: inline-block; width: 15px; height: 3px; margin-right: 7px; vertical-align: 3px; background: radial-gradient(circle, var(--ink-3) 1.1px, transparent 1.3px) 0 0 / 5px 3px; } .was { margin: 0 -1px 0 0; }
 .cat .row-t { gap: 7px; } .cat-l { display: flex; justify-content: space-between; gap: 8px; font-weight: 550; letter-spacing: -.01em; }
 .cat[aria-pressed='true'] { background: var(--raised); }
-.ticks { display: block; height: 9px; }
-.ticks i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--ink-3) 0 1.5px, transparent 1.5px 4px); }
+/* How big it is next to the biggest one. It gets stronger to its end, as the waves above it do to their tops. */
+.share { display: block; height: 5px; margin-top: 2px; } .share i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--tick-soft), var(--tick-on)); }
 
 /* ---- Wallets and Dhar ---- */
-.split { padding: 14px 18px 16px; }
-.split-n { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 11px; }
-.split-n b { display: block; font-size: 22px; letter-spacing: -.045em; line-height: 1.15; white-space: nowrap; }
-.split-n small { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.split-n small::before { content: ''; width: 11px; height: 10px; background: repeating-linear-gradient(90deg, var(--ink-3) 0 1.5px, transparent 1.5px 4px); }
-.split-n p + p small::before { background: var(--tick-on); height: 7px; border-radius: 2px; }
-.split-bar { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
-.split-bar i { flex-basis: 0; min-width: 6px; }
-.split-bar .t { height: 24px; background: repeating-linear-gradient(90deg, var(--tick) 0 1.5px, transparent 1.5px 4px); }
-.split-bar .s { height: 12px; background: var(--tick-on); }
-.split-bar .none { flex-grow: 1; height: 1px; background: var(--hair); }
+/* Each amount is at its own end of the bar. The bar's round ends share their centres with the card's corners (24 - 16 = 8px). */
+.split { padding: 14px 16px 16px; }
+.split .sums { margin: 0 0 13px; } .split p + p { text-align: right; } .split p + p small { flex-direction: row-reverse; }
+.split .sums i { height: 6px; }
+.bar { display: flex; justify-content: space-between; gap: 3px; height: 16px; } .bar.none { border-radius: 99px; background: var(--hair); }
+/* The two grow out of their ends until they meet. */
+.bar i { --under: var(--lift); flex-basis: 0; min-width: 16px; animation: fill 1.2s var(--ease) backwards; transition: flex-grow .6s var(--ease); } .bar .b { margin-left: auto; }
+@keyframes fill { from { flex-grow: 0; } }
 .w-row { display: flex; align-items: center; gap: 13px; width: 100%; height: 76px; padding: 0 15px; border-radius: var(--tile-r); }
 .w-row .card-chip { display: none; }
 .w-row .disc { width: 46px; height: 46px; }
@@ -498,11 +521,11 @@ button.row:active { background: var(--raised-2); }
 .w-big em { font-family: var(--serif); font-size: 19px; } .w-big strong { grid-column: 1; font-size: 36px; letter-spacing: -.05em; line-height: 1.1; align-self: end; } .w-big small { grid-column: 1; } .w-big .card-chip { position: absolute; right: 20px; bottom: 20px; width: 64px; height: 30px; }
 .person-sum { text-align: center; padding: 6px 0 10px; } .person-sum strong { display: block; font-size: 44px; letter-spacing: -.055em; line-height: 1.1; }
 .about { text-align: center; padding: 20px 10px 4px; font-size: 13px; color: var(--ink-2); }
-.about .mark { margin: 0 auto 8px; } .about b { display: block; margin-bottom: 6px; color: var(--ink); font-size: 14.5px; letter-spacing: -.02em; }
+.about .mark { margin: 0 auto 8px; } .about b { display: block; margin-bottom: 6px; color: var(--ink); font-size: 14.5px; letter-spacing: -.02em; } .about p + p { margin-top: 10px; color: var(--ink); }
 .steps { display: flex; flex-direction: column; gap: 8px; }
 
 /* ---- Toast ---- */
-.toast-slot { position: absolute; left: calc(var(--gap) + 10px); right: calc(var(--nav-b) + 2 * var(--gap) + 24px); bottom: calc(16px + var(--safe-b) * .6); z-index: 20; pointer-events: none; }
+.toast-slot { position: absolute; left: calc(var(--gap) + 10px); right: calc(var(--nav-b) * 1.16 + 2 * var(--gap) + 10px); bottom: calc(16px + var(--safe-b) * .6); z-index: 20; pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 6px 6px 18px; border-radius: 26px; background: linear-gradient(160deg, var(--char-a), var(--char-b)); color: var(--on-char); font-size: 14px; line-height: 1.3; box-shadow: 0 10px 30px rgb(20 20 30 / .3); pointer-events: auto; animation: pop .55s var(--ease); transition: opacity .25s var(--ease-io), translate .25s var(--ease-io); }
 .toast.out { opacity: 0; translate: 0 10px; }
 .toast span { flex: 1; padding: 3px 0; } .toast button { min-height: 40px; padding: 0 15px; border-radius: 99px; background: rgb(128 128 128 / .35); font-weight: 600; }
@@ -544,18 +567,25 @@ button.row:active { background: var(--raised-2); }
 @media (max-height: 660px) { .key, .sheet .key { min-height: 37px; } .amt strong { font-size: 34px; } .sheet-head { padding-top: 9px; } .cat-b .disc { width: 34px; height: 34px; } }
 /* An extra line in the Add card: an open note, or what was read from an SMS. The rest moves up to keep Save in view. */
 @media (max-height: 880px) { .sheet-in:has(> .cats):has(> .field, > .say) { gap: 6px; } .sheet-in:has(> .field, > .say) .cat-b { padding: 0; gap: 1px; } .sheet-in:has(> .field, > .say) .amt strong { font-size: 40px; } }
-@media (max-width: 370px) { .tap { gap: 6px; height: 54px; padding-left: 8px; } .tap .disc { width: 38px; height: 38px; } .tap b { font-size: 12.8px; } .kind { height: 52px; gap: 6px; padding: 0 14px 0 8px; } .kind i { width: 24px; height: 24px; } }
+@media (max-width: 400px) { .tap { height: 56px; padding-left: 8px; } .tap .disc { width: 40px; height: 40px; } }
+@media (max-width: 370px) { .tap { gap: 6px; height: 54px; } .tap .disc { width: 38px; height: 38px; } .tap b { font-size: 12.8px; } .kind { height: 52px; gap: 6px; padding: 0 14px 0 8px; } .kind i { width: 24px; height: 24px; } }
+/* The switch has a line of its own here. */
+@media (max-width: 345px) {
+  .chart-card { height: 322px; } .chart-card .seg { position: static; } .chart-card .seg button { flex: 1; }
+  .chart-read { flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 5px; height: 31px; padding-top: 9px; } .chart-read :is(b, span) { font-size: 13px; }
+  .sums { margin: 5px 0 14px; } .chart-foot { height: 34px; font-size: 12.5px; white-space: normal; }
+}
 @media (max-width: 350px) {
   .w-row b { font-size: 17px; } .w-row .disc.white { display: none; }
   .content .btns { gap: 5px; } .content .btns .pill { font-size: 13px; padding: 0 4px; min-width: 0; } .content .btns svg { display: none; }
-  .chip { padding: 0 9px; gap: 4px; font-size: 12.5px; } .sheet-head .seg button { padding: 0 12px; } .head h1 { font-size: 27px; } .stat { padding-inline: 13px; } .stat b, .split-n b { font-size: 17px; }
+  .chip { padding: 0 9px; gap: 4px; font-size: 12.5px; } .sheet-head .seg button { padding: 0 12px; } .head { --h: 27px; }
   .kind { gap: 4px; padding: 0 12px 0 8px; font-size: 13px; } .kind i { width: 20px; height: 20px; } .kind > svg:first-child { margin: 0 1px 0 3px; }
-  .tap { height: 46px; padding: 0 6px; } .tap .disc { width: 34px; height: 34px; }
+  .tap { height: 46px; padding: 0 4px 0 6px; } .tap .disc { width: 34px; height: 34px; } .tap b { font-size: 12.2px; }
 }
 
 /* ---- Computer: the same panel and nav, with room for two columns ---- */
 @media (min-width: 860px) and (min-height: 560px) {
-  :root { --gap: 10px; --gap-t: 10px; --panel-r: 40px; --nav-b: 54px; --nav-g: 13px; --pop-r: 40px; --pop-pad: 20px; }
+  :root { --gap: 10px; --gap-t: 10px; --panel-r: 40px; --nav-b: 56px; --pop-r: 40px; --pop-pad: 20px; }
   /* The page steps back a little behind a pop-up. */
   .stage { transition: transform .6s var(--ease); } .covered .stage { transform: scale(.985); }
   .scroller { scrollbar-width: thin; scrollbar-color: var(--tick-soft) transparent; }
@@ -569,15 +599,16 @@ button.row:active { background: var(--raised-2); }
   .content > .col { display: block; grid-column: auto; min-width: 0; }
   /* A long day's list scrolls beside the card, which stays. */
   @media (min-height: 760px) { .content > .head + .col { position: sticky; top: 24px; } }
-  .head { padding-bottom: 18px; } .head h1 { font-size: 44px; } .head p { font-size: 15.5px; } .round { width: 48px; height: 48px; }
+  .head { --h: 44px; padding-bottom: 18px; } .head .pill { min-height: 48px; padding: 0 22px; } .head p { font-size: 15.5px; } .round { width: 48px; height: 48px; }
   .flow { margin-bottom: 10px; }
   .sec { padding-top: 16px; } .sec h2 { font-size: 19px; }
   .col > .sec:first-child { padding-top: 0; }
   .hero { --peek: 72px; } .fan-card { border-radius: 16px; padding: 10px 14px; } .fan-card .card-chip { left: 15px; top: 38px; width: 54px; height: 25px; } .fan-card em { font-size: 16px; }
-  .hero-glass { height: calc(clamp(120px, 18.6dvh, 176px) + 110px); } .slide { --px: 22px; --used: 110px; padding-block: 18px 32px; } .dots { bottom: 2px; } .week { max-width: 440px; width: 100%; margin: 0 auto; } .hero-top b { font-size: 18px; }
+  .hero-glass { height: calc(clamp(120px, 18.6dvh, 176px) + 110px); } .slide { --px: 22px; --used: 110px; padding-block: 18px 32px; } .dots { bottom: 2px; } .hero-top b { font-size: 18px; }
   .g-mid, .hero-foot { font-size: 14.5px; }
-  .chart-card { padding: 18px 22px 16px; } .chart-card .seg { top: 16px; right: 16px; } .plot { height: clamp(120px, 21dvh, 200px); }
-  .chart-read { height: 58px; } .chart-read b { font-size: 30px; } .bar i { width: 6px; } .bar.on i { width: 9px; }
+  .chart-card { --sum: 28px; height: calc(200px + clamp(120px, 24dvh, 240px)); padding: 18px 22px 16px; } .chart-card .seg { top: 16px; right: 16px; }
+  .chart-read { height: 42px; } .chart-read b { font-size: 16.5px; line-height: 23px; } .sums { margin: 12px 0 20px; }
+  .split { --sum: 28px; padding: 18px 22px 22px; }
   .ask b, .ask p, .ask .btns, .empty p { max-width: none; } .ask .btns .pill { flex: none; padding: 0 22px; }
   .content > .btns { max-width: 440px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 0 12px; }

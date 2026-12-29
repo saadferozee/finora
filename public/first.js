@@ -4,8 +4,9 @@
  */
 ;(() => {
   const html = document.documentElement, app = window.FinoraApp
-  let theme = ''
-  try { theme = localStorage.getItem('theme') } catch { /* storage is blocked */ }
+  // Until something else is chosen in Settings, it looks like the phone does.
+  let theme = 'auto'
+  try { theme = localStorage.getItem('theme') ?? theme } catch { /* storage is blocked */ }
   const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
   // On the home screen, iPhone and Chrome have just shown a light logo screen of their own. This one goes on from there.
   const light = !dark || (!app && (navigator.standalone || matchMedia('(display-mode: standalone)').matches))

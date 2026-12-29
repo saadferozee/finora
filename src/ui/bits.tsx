@@ -48,7 +48,7 @@ export const CardChip = ({ kind }: { kind: WalletKind }) => kind === 'cash' ? <N
   </svg>
 )
 
-export const walletName = (w: Pick<Wallet, 'kind' | 'name' | 'bank'> | undefined, lang: Lang) => (w ? w.name || bankOf(w)?.name[lang] || WALLET[w.kind][lang] : t(lang, 'gone'))
+export const walletName = (w: Pick<Wallet, 'kind' | 'name' | 'bank'> | undefined, lang: Lang) => (w ? w.name.trim() || bankOf(w)?.name[lang] || WALLET[w.kind][lang] : t(lang, 'gone'))
 export const billName = (b: Pick<Bill, 'kind' | 'name'>, lang: Lang) => (b.kind === 'custom' ? b.name : BILL[b.kind][lang])
 
 export const dayName = (ms: number, now: number, lang: Lang) => {
@@ -111,6 +111,12 @@ export const TxnRow = ({ x, walletId }: { x: Txn; walletId?: string }) => {
       <span className={`row-a ${plus ? 'plus' : ''}`}>{plus && `+${THIN}`}{m(x.amount)}</span>
     </button>
   )
+}
+
+/** Nothing can be saved without a wallet, so say so and offer one. */
+export const NoWallets = () => {
+  const { settings: { lang } } = useData()
+  return <div className="empty"><b>{t(lang, 'noWallets')}</b><p>{t(lang, 'noWalletsSub')}</p><button className="pill" onClick={() => openSheet({ k: 'newWallet' })}>{t(lang, 'addWallet')}</button></div>
 }
 
 export const Initial = ({ name, size = 17 }: { name: string; size?: number }) => <b className="letter" style={{ fontSize: size }} aria-hidden="true">{[...name.trim()][0]?.toLocaleUpperCase() ?? '?'}</b>

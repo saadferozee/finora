@@ -5,8 +5,8 @@ const nf = {
   bn: [new Intl.NumberFormat('bn-BD', { maximumFractionDigits: 0 }), new Intl.NumberFormat('bn-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
 } as const
 
-/** The ৳ crossbar runs into whatever is next to it, so it gets a thin space. */
-export const THIN = '\u2009'
+/** The ৳ crossbar runs into whatever is next to it, so it gets a space. This one is thin in our font and never ends a line. */
+export const THIN = '\u00a0'
 
 /** ৳ 1,02,345 with lakh grouping, poisha only when there are any. */
 export const money = (p: Poisha, lang: Lang) => {

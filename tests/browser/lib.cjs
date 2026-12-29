@@ -17,6 +17,11 @@ const NOW = (() => {
 const SHIFT = NOW - Date.now()
 const shiftClock = (shift) => {
   const Real = Date
+  /** Lets time pass, as if the phone had been put away and picked up again. */
+  window.__later = (ms) => {
+    shift += ms
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
   window.Date = class extends Real {
     constructor(...a) {
       if (a.length) super(...a)
@@ -164,5 +169,9 @@ async function open(browser, { w = 390, h = 844, data, ua, touch = true, clip, s
   await page.waitForTimeout(1000)
   return page
 }
-const launch = () => (SAFARI ? webkit.launch() : chromium.launch({ channel: 'chrome' }))
-module.exports = { launch, open, seed, URL0, NOW, SAFARI }
+/** The nav's buttons by name, from the top down. */
+const NAV = Object.fromEntries(['add', 'home', 'month', 'wallets', 'dhar'].map((name, i) => [name, `.nav > .nav-b:nth-child(${i + 1})`]))
+/** FINORA_CHROME=path/to/chrome.exe takes another version of Chrome, such as the oldest one that the Android app works with. */
+const CHROME = process.env.FINORA_CHROME ? { executablePath: process.env.FINORA_CHROME } : { channel: 'chrome' }
+const launch = () => (SAFARI ? webkit.launch() : chromium.launch(CHROME))
+module.exports = { launch, open, seed, URL0, NOW, SAFARI, NAV }

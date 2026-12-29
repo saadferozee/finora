@@ -4,12 +4,12 @@
  *   npm run pictures -- hero                     only those with "hero" in their name
  * The wide ones are for computers and the tall ones for phones. The README picks by itself.
  */
-import { H, W, app, finish, mark, paged, save, statusBar } from './studio.mjs'
+import { H, NAV, W, app, finish, mark, paged, save, statusBar } from './studio.mjs'
 
 /* ---- Real screens, each opened once however many pictures use it ---- */
-const nav = async (p, n) => { await p.click(`.nav > .nav-b:nth-child(${n})`); await p.waitForTimeout(1300) }
+const nav = async (p, name) => { await p.click(NAV[name]); await p.waitForTimeout(1300) }
 const flow = async (p) => { await p.click('.dots button:nth-child(3)'); await p.waitForTimeout(2000) }
-const paste = async (p) => { await nav(p, 3); await p.click('text=Paste SMS'); await p.waitForTimeout(900) }
+const paste = async (p) => { await nav(p, 'add'); await p.click('text=Paste SMS'); await p.waitForTimeout(900) }
 const once = (make) => { const made = {}; return (name) => (made[name] ??= make(name)) }
 
 const SCREENS = { home: [{}], dark: [{ theme: 'dark' }, flow] }
@@ -23,7 +23,7 @@ const screen = once(async (name) => {
 /** Parts of the app, cut out with nothing behind them. */
 const CUTS = {
   today: ['.hero', {}], flow: ['.hero-glass', { theme: 'dark' }, flow], bangla: ['.hero', { lang: 'bn' }], add: ['.sheet', {}, paste],
-  wallets: ['.w-row', {}, (p) => nav(p, 4), { tall: 1500 }], dhar: ['.cards .row', {}, (p) => nav(p, 5), { tall: 1500 }],
+  wallets: ['.w-row', {}, (p) => nav(p, 'wallets'), { tall: 1500 }], dhar: ['.cards .row', {}, (p) => nav(p, 'dhar'), { tall: 1500 }],
   day: ['.shell', {}, null, { desk: true }], night: ['.shell', { theme: 'dark' }, null, { desk: true }],
 }
 const AIR = 12

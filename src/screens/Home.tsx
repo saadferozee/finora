@@ -1,18 +1,18 @@
 import { Eye, EyeOff, Settings2, X } from 'lucide-react'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { saveTxn, deleteTxn, newId, setSettings, useData, useNow } from '../lib/store.ts'
 import { billStatuses, planOf, salaryDue, type BillStatus } from '../lib/plan.ts'
 import { dayKey, startOfDay, startOfMonth } from '../lib/dates.ts'
 import { CATEGORY, digits, fmtDate, t } from '../lib/i18n.ts'
 import { buzz, go, openSheet, toast, useWide } from '../lib/ui.ts'
-import { inAppBrowser, isInstalled, platform, promptInstall, useCanPrompt } from '../lib/install.ts'
+import { askInstallLater, inAppBrowser, installLater, isInstalled, platform, promptInstall, useCanPrompt } from '../lib/install.ts'
 import type { ExpenseCategory, Lang, Txn, Wallet } from '../lib/types.ts'
 import { CardChip, CatIcon, TxnRow, WalletMark, billName, onDay, useMoney, walletName } from '../ui/bits.tsx'
 import { Flow } from '../ui/Frame.tsx'
 import { Gauge } from '../ui/Gauge.tsx'
 import { Slides } from '../ui/Slides.tsx'
 import { FlowSlide, WeekSlide } from './HomeSlides.tsx'
-import { DayChart } from './Month.tsx'
+import { DayChart } from './MonthCharts.tsx'
 
 export const Home = () => {
   const data = useData()
@@ -25,7 +25,7 @@ export const Home = () => {
   const over = plan.left < 0
   const share = plan.allowance > 0 ? plan.left / plan.allowance : 0
   const state = over ? 'stOver' : share < 0.25 ? 'stEasy' : 'stGood'
-  const empty = plan.allowance === 0 && plan.spentToday === 0
+  const empty = plan.allowance === 0 && plan.spentToday === 0 && plan.inHand <= 0
   const todays = txns.filter((x) => x.at >= startOfDay(now) && x.at <= now)
   const big = m(Math.abs(plan.left))
 
@@ -45,7 +45,7 @@ export const Home = () => {
       <Flow className="hero">
         <Fan wallets={wallets} />
         <section className="glass hero-glass" data-card>
-          {/* The day in the middle, the days before it to the left, the whole month to the right. */}
+          {/* It opens on the day. The days before it are to the left and the whole month to the right, and it goes round. */}
           <Slides start={1} items={[
             { name: t(lang, 'week'), tap: () => go('month'), body: <WeekSlide now={now} /> },
             { name: t(lang, over ? 'overToday' : 'leftToday'), tap: () => openSheet({ k: 'why' }), body: (
@@ -59,7 +59,7 @@ export const Home = () => {
                   <span>{t(lang, 'spentToday', { x: m(plan.spentToday) })}</span>
                 </Gauge>
                 <span className="hero-foot">
-                  {empty ? t(lang, 'noMoneyYet') : over ? t(lang, 'overCalm', { x: m(plan.tomorrow) })
+                  {empty ? t(lang, 'noMoneyYet') : over && plan.daysLeft > 1 ? t(lang, 'overCalm', { x: m(plan.tomorrow) })
                     : <>{t(lang, 'perDay', { x: m(plan.allowance) })}<i />{plan.daysLeft === 1 ? t(lang, 'nextPay1') : t(lang, 'nextPay', { n: digits(plan.daysLeft, lang) })}</>}
                 </span>
               </>
@@ -82,7 +82,7 @@ export const Home = () => {
       </div>
 
       <div className="col">
-      {wide && <Flow><section className="glass chart-card"><DayChart start={month} now={now} list={txns.filter((x) => x.at >= month && x.at <= now)} /></section></Flow>}
+      {wide && <Flow><section className="glass chart-card"><DayChart key={month} start={month} now={now} named /></section></Flow>}
 
       <Flow className="sec">
         <h2>{t(lang, 'todayList')}</h2>
@@ -145,7 +145,11 @@ const Nudge = ({ now, bills }: { now: number; bills: BillStatus[] }) => {
   const canPrompt = useCanPrompt()
   // The first visit stays quiet: suggestions wait until the user comes back to this screen.
   const [firstVisit] = useState(!s.navHintDone)
+  const answered = useRef(0)
   const log = (x: Txn, name: string) => {
+    // The next question comes up in the same place, and a double tap must not answer that one too.
+    if (Date.now() - answered.current < 600) return
+    answered.current = Date.now()
     buzz(14)
     saveTxn(x)
     toast({ text: t(lang, 'saved', { x: name }), undo: () => deleteTxn(x.id) })
@@ -153,7 +157,7 @@ const Nudge = ({ now, bills }: { now: number; bills: BillStatus[] }) => {
   const wallet = (wallets.find((w) => w.id === s.lastWalletId && w.spendable) ?? wallets.find((w) => w.spendable) ?? wallets[0])?.id
 
   if (salaryDue(data, now) && s.salarySnooze !== dayKey(now) && wallet) {
-    const into = [...data.txns].find((x) => x.type === 'income' && x.category === 'salary')?.walletId
+    const into = data.txns.find((x) => x.type === 'income' && x.category === 'salary' && wallets.some((w) => w.id === x.walletId))?.walletId
       ?? wallets.find((w) => w.kind === 'bank')?.id ?? wallet
     const start = planOf(data, now).cycle.start
     return (
@@ -182,9 +186,9 @@ const Nudge = ({ now, bills }: { now: number; bills: BillStatus[] }) => {
     )
   }
   if (firstVisit) return null
-  if (!isInstalled() && platform() !== 'desktop' && localStorage.getItem('installLater') !== '1') {
+  if (!isInstalled() && platform() !== 'desktop' && !installLater()) {
     return (
-      <Card title={t(lang, 'installHint')} sub={t(lang, 'installHintSub')} onClose={() => { localStorage.setItem('installLater', '1'); toast({ text: t(lang, 'installApp') + ': ' + t(lang, 'settings') }) }}>
+      <Card title={t(lang, 'installHint')} sub={t(lang, 'installHintSub')} onClose={() => { askInstallLater(); toast({ text: t(lang, 'installApp') + ': ' + t(lang, 'settings') }) }}>
         <button className="pill dark" onClick={() => { if (canPrompt && !inAppBrowser()) void promptInstall(); else openSheet({ k: 'install' }) }}>{t(lang, 'install')}</button>
       </Card>
     )

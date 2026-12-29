@@ -32,16 +32,7 @@ const radiusOf = (el: HTMLElement, r: Rect) => {
   return Math.min(v.includes('%') ? (n / 100) * r.height : n, r.width / 2, r.height / 2)
 }
 
-/** A still copy. Copies forget how far a sliding row had moved, so it is held in place there. */
-const copyOf = (el: HTMLElement) => {
-  const copy = el.cloneNode(true) as HTMLElement
-  const rows = copy.querySelectorAll<HTMLElement>('.slides')
-  el.querySelectorAll('.slides').forEach((row, i) => {
-    rows[i].style.cssText += ';overflow:hidden;scroll-snap-type:none'
-    for (const x of rows[i].children) (x as HTMLElement).style.transform = `translateX(${-row.scrollLeft}px)`
-  })
-  return copy
-}
+const copyOf = (el: HTMLElement) => el.cloneNode(true) as HTMLElement
 
 /* The last button pressed, remembered only for the click that is being handled. */
 let tapped: HTMLElement | null = null

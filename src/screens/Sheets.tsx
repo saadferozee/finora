@@ -11,7 +11,7 @@ import { buzz, closeSheet, openSheet, toast, type SheetView } from '../lib/ui.ts
 import { native } from '../lib/native.ts'
 import { readBackup, sendBackup } from '../lib/backup.ts'
 import { inAppBrowser, isInstalled, platform, promptInstall, useCanPrompt } from '../lib/install.ts'
-import { CardChip, Initial, SureButton, Switch, TxnRow, WalletMark, billName, onDay, useMoney, walletName } from '../ui/bits.tsx'
+import { CardChip, Initial, NoWallets, SureButton, Switch, TxnRow, WalletMark, billName, onDay, useMoney, walletName } from '../ui/bits.tsx'
 import { Mark } from '../ui/Mark.tsx'
 import { Seg } from '../ui/Seg.tsx'
 import { Keypad } from '../ui/Keypad.tsx'
@@ -52,7 +52,7 @@ export const Why = ({ closing }: P<'why'>) => {
           <>
             <Line l={t(lang, 'lHand')} v={m(p.inHand)} />
             {p.unpaidBills > 0 && <Line l={t(lang, 'lUnpaid')} v={`−${THIN}${m(p.unpaidBills)}`} />}
-            {p.spentToday > 0 && <Line l={t(lang, 'lSpentToday')} v={`+${THIN}${m(p.spentToday)}`} />}
+            {p.cashSpentToday > 0 && <Line l={t(lang, 'lSpentToday')} v={`+${THIN}${m(p.cashSpentToday)}`} />}
           </>
         ) : (
           <>
@@ -145,6 +145,8 @@ export const WalletSheet = ({ view, closing }: P<'wallet'>) => {
   const [neg, setNeg] = useState(false)
   if (!w) return <Sheet title={t(lang, 'gone')} closing={closing}>{null}</Sheet>
   const bal = balances(data).get(w.id)!
+  // Only a bank can really be below zero. Elsewhere it means entries are missing, so start from an empty box.
+  const owes = w.kind === 'bank' && bal < 0
   const recent = data.txns.filter((x) => effect(x, w.id) !== 0).slice(0, 6)
   const save = () => { setBalance(w.id, parseAmount(v) * (neg ? -1 : 1)); closeSheet(); toast({ text: t(lang, 'balSaved', { x: walletName(w, lang) }) }) }
   return (
@@ -158,7 +160,7 @@ export const WalletSheet = ({ view, closing }: P<'wallet'>) => {
         </>
       ) : (
         <>
-          <button className={`w-big pearl k-${w.kind}`} onClick={() => { setV(amountText(Math.abs(bal))); setNeg(bal < 0); setEdit(true) }}>
+          <button className={`w-big pearl k-${w.kind}`} onClick={() => { setV(amountText(owes ? -bal : Math.max(0, bal))); setNeg(owes); setEdit(true) }}>
             <em>{walletName(w, lang)}</em><WalletMark w={w} size={22} />
             <strong>{m(bal)}</strong><small>{t(lang, 'setBal')}</small><CardChip kind={w.kind} />
           </button>
@@ -222,6 +224,10 @@ export const DharAdd = ({ view, closing }: P<'dhar'>) => {
   const people = dharBalances(txns)
   const value = parseAmount(v)
   const contacts = (navigator as { contacts?: ContactsApi }).contacts
+  // A name from Contacts may not be one of the chips, and has to be seen too.
+  const naming = typing || !people.length || (!!who && !people.some((p) => p.person === who))
+  const title = t(lang, view.dir === 'out' ? 'gave' : 'took')
+  if (!wallets.length) return <Sheet title={title} closing={closing}><NoWallets /></Sheet>
 
   const save = (person = who.trim()) => {
     if (!value || !person || !walletId) return
@@ -237,7 +243,7 @@ export const DharAdd = ({ view, closing }: P<'dhar'>) => {
     try { const [c] = await contacts!.select(['name']); if (c?.name?.[0]) pick(c.name[0].slice(0, 30)) } catch { /* cancelled */ }
   }
   return (
-    <Sheet title={t(lang, view.dir === 'out' ? 'gave' : 'took')} closing={closing}>
+    <Sheet title={title} closing={closing}>
       <Amount value={v} lang={lang} />
       <WalletPick label={t(lang, view.dir === 'out' ? 'from' : 'gotIn')} wallets={wallets} value={walletId} set={setWalletId} />
       <p className="hint">{t(lang, view.dir === 'out' ? 'whoGave' : 'whoTook')}</p>
@@ -246,7 +252,7 @@ export const DharAdd = ({ view, closing }: P<'dhar'>) => {
         {contacts && <button className="chip" onClick={fromContacts}><Contact size={15} aria-hidden="true" />{t(lang, 'contacts')}</button>}
         {people.length > 0 && !typing && <button className="chip" onClick={() => { setWho(''); setTyping(true) }}>+ {t(lang, 'newPerson')}</button>}
       </div>
-      {(typing || people.length === 0) && (
+      {naming && (
         <form className="new-person" onSubmit={(e) => { e.preventDefault(); if (value) save(); else (document.activeElement as HTMLElement | null)?.blur() }}>
           <input className="field" autoFocus={typing} value={who} maxLength={30} placeholder={t(lang, 'newPerson')} aria-label={t(lang, 'newPerson')} autoCapitalize="words" enterKeyHint="done" onChange={(e) => setWho(e.target.value)} />
         </form>
@@ -265,7 +271,7 @@ export const Person = ({ view, closing }: P<'person'>) => {
   const abs = Math.abs(p.net)
   const settle = () => {
     const w = wallets.find((x) => x.id === lastWalletId) ?? wallets[0]
-    if (!w) return
+    if (!w) return openSheet({ k: 'newWallet' })
     const x: Txn = { id: newId(), type: 'dhar', dir: p.net > 0 ? 'in' : 'out', person: p.person, amount: abs, walletId: w.id, at: Date.now() }
     saveTxn(x); buzz(14); closeSheet()
     toast({ text: t(lang, 'settleDone', { x: p.person }), undo: () => deleteTxn(x.id) })
@@ -311,6 +317,7 @@ export const Settings = ({ closing }: P<'settings'>) => {
   const data = useData()
   const s = data.settings, { lang } = s
   const now = useNow()
+  const m = useMoney()
   const canPrompt = useCanPrompt()
   const file = useRef<HTMLInputElement>(null)
   const [incoming, setIncoming] = useState<Data | null>(null)
@@ -323,7 +330,7 @@ export const Settings = ({ closing }: P<'settings'>) => {
       <Row l={t(lang, 'language')}>{seg<Lang>(lang, [['en', 'English'], ['bn', 'বাংলা']], (v) => setSettings({ lang: v }), t(lang, 'language'))}</Row>
       <Row l={t(lang, 'theme')}>{seg<Theme>(s.theme, [['light', t(lang, 'light')], ['dark', t(lang, 'dark')], ['auto', t(lang, 'auto')]], (v) => setSettings({ theme: v }), t(lang, 'theme'))}</Row>
       <Row l={t(lang, 'monthly')} sub={s.monthly ? t(lang, 'comes', { n: digits(s.payday, lang) }) : t(lang, 'monthlySub')}>
-        <button className="pill s" onClick={() => openSheet({ k: 'monthly' })}>{s.monthly ? money(s.monthly, lang) : t(lang, 'notSet')}</button>
+        <button className="pill s" onClick={() => openSheet({ k: 'monthly' })}>{s.monthly ? m(s.monthly) : t(lang, 'notSet')}</button>
       </Row>
       {!isInstalled() && platform() !== 'desktop' && (
         <Row l={t(lang, 'installApp')}><button className="pill s" onClick={() => { if (canPrompt && !inAppBrowser()) void promptInstall(); else openSheet({ k: 'install' }) }}>{t(lang, 'install')}</button></Row>
@@ -337,7 +344,8 @@ export const Settings = ({ closing }: P<'settings'>) => {
           const f = e.target.files?.[0]
           e.target.value = ''
           if (!f) return
-          const d = readBackup(await f.text(), getData().settings)
+          // One that is only in the cloud may not open at all.
+          const d = readBackup(await f.text().catch(() => ''), getData().settings)
           setIncoming(d); setBad(!d)
         }} />
       </Row>
@@ -354,7 +362,7 @@ export const Settings = ({ closing }: P<'settings'>) => {
         </div>
       )}
       <SureButton className="pill ghost bad" sure={t(lang, 'wipeSure')} onSure={() => { closeSheet(); void wipe().catch(() => toast({ text: t(lang, 'saveFailed'), tone: 'bad' })) }}><Trash2 size={16} aria-hidden="true" />{t(lang, 'wipe')}</SureButton>
-      <footer className="about"><Mark size={44} /><b>Finora {version}</b><p>{t(lang, 'privacy')}</p></footer>
+      <footer className="about"><Mark size={44} /><b>Finora {version}</b><p>{t(lang, 'privacy')}</p><p>{t(lang, 'owner')}</p></footer>
     </Sheet>
   )
 }

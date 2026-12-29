@@ -1,5 +1,5 @@
 import type { Bill, Data, IncomeCategory, Poisha, Txn, Wallet } from './types.ts'
-import { DAY, addDays, cycleOf, daysBetween, dueIn, startOfDay, type Cycle } from './dates.ts'
+import { DAY, addDays, cycleOf, daysBetween, dueIn, startOfDay, startOfMonth, type Cycle } from './dates.ts'
 
 /** How one entry changes one wallet. */
 export const effect = (t: Txn, walletId: string): Poisha => {
@@ -24,10 +24,25 @@ export const balances = (data: Pick<Data, 'wallets' | 'txns'>): Map<string, Pois
   return m
 }
 
+/**
+ * What a wallet holds once an SMS about it is added, if that is sure, and since when. Otherwise the entry changes it like any other.
+ * An SMS from before the balance we know is counted in it already. The newest one states what is there now.
+ */
+export const balanceBySms = (before: Pick<Data, 'wallets' | 'txns'>, w: Wallet, at: number, sms: { balance?: Poisha; until?: number }) => {
+  const { known = 0 } = w
+  if ((sms.until ?? Infinity) < known) return { balance: balances(before).get(w.id)!, known }
+  if (sms.balance !== undefined && !before.txns.some((x) => x.at > at && effect(x, w.id) !== 0)) return { balance: sms.balance, known: at }
+  return undefined
+}
+
 /** What an entry cost you. Moving or lending money only costs its charge. */
 export const spentBy = (t: Txn): Poisha => (t.type === 'expense' ? t.amount : 0) + (t.fee ?? 0)
 
 const isBill = (t: Txn) => t.type === 'expense' && !!t.billId
+
+/** What "Monthly money" can be. It often comes some days early: in the week before payday it is already for the next cycle. */
+const MONTHLY: IncomeCategory[] = ['salary', 'pocket', 'tuition']
+const EARLY = 7
 
 export interface BillStatus {
   bill: Bill
@@ -56,6 +71,8 @@ export interface Plan {
   /** Today's share, fixed at the start of the day. */
   allowance: Poisha
   spentToday: Poisha
+  /** The part of it that came out of daily wallets. */
+  cashSpentToday: Poisha
   /** Can go below zero when today went over. */
   left: Poisha
   /** What tomorrow's share becomes if nothing more is spent today. */
@@ -98,9 +115,15 @@ export const planOf = (data: Data, now: number): Plan => {
 
   let spentToday = 0, flexSpent = 0, cashSpentToday = 0, came = 0
   const from = Math.max(cycle.start, startOfDay(startedAt))
+  const billPaid = new Map<string, Poisha>()
   for (const t of data.txns) {
-    if (isBill(t) || t.at < from || t.at >= tomorrowStart) continue
-    if (t.type === 'income') came += t.amount
+    if (t.at >= tomorrowStart) continue
+    if (t.type === 'income') {
+      const day = MONTHLY.includes(t.category) ? addDays(t.at, EARLY) : t.at
+      if (day >= cycle.start && day < cycle.end) came += t.amount
+    }
+    if (t.at < from) continue
+    if (t.type === 'expense' && t.billId) { billPaid.set(t.billId, (billPaid.get(t.billId) ?? 0) + spentBy(t)); continue }
     const cost = spentBy(t)
     if (t.at >= today) {
       spentToday += cost
@@ -111,6 +134,9 @@ export const planOf = (data: Data, now: number): Plan => {
   const bills = billStatuses(data, cycle, now)
   const billsTotal = bills.reduce((s, b) => s + b.bill.amount, 0)
   const unpaidBills = bills.reduce((s, b) => s + (b.paid || b.past ? 0 : b.bill.amount), 0)
+
+  // The plan sets a bill's usual amount aside. What was paid on top of that, or for a bill deleted since, is money spent.
+  for (const [id, paid] of billPaid) flexSpent += Math.max(0, paid - (data.bills.find((b) => b.id === id)?.amount ?? 0))
 
   const cycleDays = daysBetween(cycle.start, cycle.end)
   const partial = from > cycle.start
@@ -130,7 +156,7 @@ export const planOf = (data: Data, now: number): Plan => {
   const tomorrow = daysLeft > 1 ? whole(Math.max(0, pool - spentToday) / (daysLeft - 1)) : 0
 
   return {
-    cycle, daysLeft, allowance, spentToday, left: allowance - spentToday, tomorrow, basis,
+    cycle, daysLeft, allowance, spentToday, cashSpentToday, left: allowance - spentToday, tomorrow, basis,
     income, extra, billsTotal, saving, flexSpent, inHand, unpaidBills, partial,
   }
 }
@@ -140,11 +166,11 @@ export interface MoneyFlow {
   had: Poisha; came: Poisha; borrowed: Poisha; fromAside: Poisha
   /** What came in, by kind, the largest first. */
   incomes: [IncomeCategory, Poisha][]
-  /** Where it went. `left` is what daily wallets hold now. */
-  bills: Poisha; daily: Poisha; lent: Poisha; aside: Poisha; left: Poisha
+  /** Where it went. `left` is what daily wallets hold now. `unlogged` is gone too, but no entry says where to. */
+  bills: Poisha; daily: Poisha; lent: Poisha; aside: Poisha; left: Poisha; unlogged: Poisha
 }
 /**
- * The month from start to end as one stream: had + came = went + left.
+ * The month from start to end as one stream: both sides always add up to the same.
  * Spent and came in match the Month page, and what's left matches the Wallets page.
  */
 export const moneyFlow = (data: Pick<Data, 'wallets' | 'txns'>, start: number, end: number): MoneyFlow => {
@@ -164,12 +190,13 @@ export const moneyFlow = (data: Pick<Data, 'wallets' | 'txns'>, start: number, e
   }
   const bal = balances(data)
   for (const w of data.wallets) if (w.spendable) left += bal.get(w.id)!
+  const plus = (v: Poisha) => Math.max(0, v)
+  // Whatever the entries don't explain was there before them. Below zero, a balance was corrected: some spending was never logged.
+  const had = bills + daily + plus(lent) + plus(aside) + plus(left) - came - plus(-lent) - plus(-aside)
   return {
-    // Whatever the entries don't explain was there before them.
-    had: bills + daily + lent + aside + left - came,
+    had: plus(had), came, borrowed: plus(-lent), fromAside: plus(-aside),
     incomes: [...kinds].sort((a, b) => b[1] - a[1]),
-    came, borrowed: Math.max(0, -lent), fromAside: Math.max(0, -aside),
-    bills, daily, lent: Math.max(0, lent), aside: Math.max(0, aside), left,
+    bills, daily, lent: plus(lent), aside: plus(aside), left: plus(left), unlogged: plus(-had),
   }
 }
 
@@ -177,36 +204,76 @@ export interface Week {
   /** Everyday spending on each of the last 7 days, today last. */
   days: { at: number; sum: Poisha }[]
   total: Poisha
-  /** The 7 days before, up to this same hour. Nothing if the app wasn't in use yet. */
-  before?: Poisha
+  /** The 7 days before those, the last one up to this same hour. Nothing if the app wasn't in use yet. */
+  before?: Poisha[]
   /** A bill was paid in these days. It is not in the sums. */
   billed: boolean
-  /** How many of these days the app was in use. */
+  /** How many of these days there is something to say about: since the app is in use, or since the first entry. */
   used: number
 }
 export const lastWeek = (data: Pick<Data, 'txns' | 'settings'>, now: number): Week => {
   const days = Array.from({ length: 7 }, (_, i) => ({ at: addDays(now, i - 6), sum: 0 }))
   const end = addDays(now, 1), from = addDays(now, -13)
-  let before = 0, billed = false
+  const before = Array<Poisha>(7).fill(0)
+  let billed = false, first = data.settings.startedAt
   for (const t of data.txns) {
     if (t.at < from || t.at >= end) continue
     const day = days[6 - daysBetween(t.at, now)]
+    if (day) first = Math.min(first, t.at)
     if (isBill(t)) billed ||= !!day
     else if (day) day.sum += spentBy(t)
-    else if (t.at <= now - 7 * DAY) before += spentBy(t)
+    else if (t.at <= now - 7 * DAY) before[13 - daysBetween(t.at, now)] += spentBy(t)
   }
-  return { days, total: days.reduce((s, d) => s + d.sum, 0), before: startOfDay(data.settings.startedAt) <= from ? before : undefined, billed, used: Math.max(1, Math.min(7, daysBetween(data.settings.startedAt, now) + 1)) }
+  return { days, total: days.reduce((s, d) => s + d.sum, 0), before: startOfDay(data.settings.startedAt) <= from ? before : undefined, billed, used: Math.max(1, Math.min(7, daysBetween(first, now) + 1)) }
 }
 
-/** Payday has come but no salary is recorded. Salaries run late, so we ask. */
+export interface MonthSoFar {
+  /** What was spent and what came in, added up day by day. The first number is the beginning of the month, so it is always 0. */
+  spent: Poisha[]; got: Poisha[]
+  /** What was spent by the same days a month earlier, and by this same hour. Nothing if the app wasn't in use for all of that month. */
+  before?: Poisha[]
+  /** Everyday spending on an average day. If there are bills, they are not in it. */
+  average: Poisha; billed: boolean
+}
+/** The month that begins at `start`. The one we are in goes up to today. */
+export const monthSoFar = (data: Pick<Data, 'txns' | 'settings'>, start: number, now: number): MonthSoFar => {
+  const end = startOfMonth(start, 1), last = startOfMonth(start, -1), { startedAt } = data.settings
+  const n = daysBetween(start, Math.min(addDays(now, 1), end)), till = now < end ? Math.min(start, last + now - start) : start
+  const [spent, got, before] = [0, 1, 2].map(() => Array<Poisha>(n + 1).fill(0))
+  let bills = 0, first = Math.min(startedAt, now)
+  for (const t of data.txns) {
+    // The last day takes what is left over, if a month earlier was longer. Then the totals are those of whole months.
+    const day = Math.min(n, new Date(t.at).getDate())
+    if (t.at >= last && t.at < till) before[day] += spentBy(t)
+    if (t.at < start || t.at >= end) continue
+    first = Math.min(first, t.at)
+    spent[day] += spentBy(t)
+    if (t.type === 'income') got[day] += t.amount
+    if (isBill(t)) bills += spentBy(t)
+  }
+  for (const l of [spent, got, before]) for (let d = 1; d <= n; d++) l[d] += l[d - 1]
+  // The days before Finora, or before the first entry, say nothing about an average day.
+  const unknown = Math.max(0, Math.min(n - 1, daysBetween(start, first)))
+  return { spent, got, before: startOfDay(startedAt) <= last && before[n] ? before : undefined, average: (spent[n] - bills) / (n - unknown), billed: bills > 0 }
+}
+
+/** Payday has come but no monthly money is recorded. It often runs late, so we ask. */
 export const salaryDue = (data: Data, now: number): boolean => {
   const { monthly, payday, startedAt } = data.settings
   if (!monthly) return false
   const { start } = cycleOf(now, payday)
   if (startOfDay(startedAt) >= start) return false
   if (daysBetween(start, now) > 14) return false
-  const from = addDays(start, -7)
-  return !data.txns.some((t) => t.type === 'income' && t.category === 'salary' && t.at >= from)
+  const from = addDays(start, -EARLY)
+  // For many it is pocket money or tuition, maybe in parts or a little less than usual. Once most of it is there we stop,
+  // as a "yes" would add it a second time.
+  let other = 0
+  for (const t of data.txns) {
+    if (t.type !== 'income' || t.at < from || !MONTHLY.includes(t.category)) continue
+    if (t.category === 'salary') return false
+    other += t.amount
+  }
+  return other * 2 < monthly
 }
 
 /** Net per person. Positive: they owe you. Negative: you owe them. */

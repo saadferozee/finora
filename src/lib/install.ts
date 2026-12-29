@@ -27,6 +27,10 @@ export const promptInstall = async () => {
 export const isInstalled = () =>
   !!native || matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
+/** "Not now" on the install card. If storage is blocked it can't be remembered, so the card stays away. */
+export const installLater = () => { try { return localStorage.getItem('installLater') === '1' } catch { return true } }
+export const askInstallLater = () => { try { localStorage.setItem('installLater', '1') } catch { /* storage is blocked */ } }
+
 export type Platform = 'ios' | 'android' | 'desktop'
 export const platform = (): Platform => {
   const ua = navigator.userAgent

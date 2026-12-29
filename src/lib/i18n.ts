@@ -12,7 +12,7 @@ const en = {
   noMoneyYet: 'Add your balances to see this',
   week: 'Last 7 days', noBills: 'bills left out', wkLess: '{x} less than the week before', wkMore: '{x} more than the week before', wkSame: 'Same as the week before',
   flow: 'Money flow', fHad: 'From before', fBorrowed: 'Borrowed', fFromAside: 'From savings', fOther: 'Other',
-  fDaily: 'Spending', fLent: 'Lent', fLeft: 'Left now',
+  fDaily: 'Spending', fLent: 'Lent', fLeft: 'Left now', fUnlogged: 'Not logged',
   overCalm: "Tomorrow's share is {x}",
   spentOn: 'What did you spend on?',
   todayList: 'Logged today', nothingYet: 'Nothing logged today', nothingYetSub: 'Bought something? Tap the + button.',
@@ -41,7 +41,8 @@ const en = {
   whereWent: 'Where it went', plan: 'Monthly plan', monthly: 'Monthly money', monthlySub: 'Salary, pocket money, tuition',
   comes: 'Comes on day {n}', notSet: 'Not set', saving: 'Keep aside', savingSub: 'Taken out first',
   bills: 'Bills', paid: 'Paid', due: 'Due {d}', everything: 'All entries', more: 'Show more', emptyMonth: 'No entries this month.',
-  clear: 'Show all', onDay: 'Spent on {d}', tapBar: 'Slide over the bars to see a day', avgDay: '{x} a day on average', inMonth: 'Spent in {d}', avgMonth: '{x} a month on average', avgDayBills: '{x} a day, bills left out',
+  clear: 'Show all', onDay: 'Spent on {d}', tapBar: 'Slide along the chart to see a day', avgDay: '{x} a day on average', perMonth: '{x} a month', onAvg: 'on average',
+  moLess: '{x} less than a month earlier', moMore: '{x} more than a month earlier', moSame: 'Same as a month earlier',
 
   // Why
   why: 'How this is worked out', whyPlan: 'From your monthly plan', whyCash: 'From the money you have now',
@@ -72,7 +73,7 @@ const en = {
   language: 'Language', theme: 'Look', light: 'Light', dark: 'Dark', auto: 'Auto', backup: 'Back up', backupSub: 'Save a copy to Drive or Files',
   lastBackup: 'Last copy: {d}', restore: 'Restore', restoreSub: 'Bring back a saved copy', restoreSure: 'This replaces everything in the app with the copy ({n} entries).',
   restoreGo: 'Replace', cancel: 'Cancel', restoreBad: "That file isn't a Finora backup, or it's damaged. Nothing was changed.", restored: 'Restored',
-  wipe: 'Delete everything', wipeSure: 'Tap again. This cannot be undone.', privacy: 'Your entries stay on this phone. There is no account and no server.',
+  wipe: 'Delete everything', wipeSure: 'Tap again. This cannot be undone.', privacy: 'Your entries stay on this phone. There is no account and no server.', owner: 'Owned by Saad Ferozee',
   installApp: 'Install the app', installed: 'Installed',
 
   // Install
@@ -101,7 +102,7 @@ const bn: Record<Key, string> = {
   noMoneyYet: 'ব্যালেন্স দিলে এখানে হিসাব আসবে',
   week: 'শেষ ৭ দিন', noBills: 'বিল বাদে', wkLess: 'আগের সপ্তাহের চেয়ে {x} কম', wkMore: 'আগের সপ্তাহের চেয়ে {x} বেশি', wkSame: 'আগের সপ্তাহের সমান',
   flow: 'টাকার আসা-যাওয়া', fHad: 'আগে ছিল', fBorrowed: 'ধার নেওয়া', fFromAside: 'জমানো থেকে', fOther: 'অন্যান্য',
-  fDaily: 'খরচ', fLent: 'ধার দেওয়া', fLeft: 'এখন আছে',
+  fDaily: 'খরচ', fLent: 'ধার দেওয়া', fLeft: 'এখন আছে', fUnlogged: 'লেখা হয়নি',
   overCalm: 'কাল খরচ করা যাবে {x}',
   spentOn: 'কীসে খরচ হলো?',
   todayList: 'আজকের হিসাব', nothingYet: 'আজ কিছু লেখা হয়নি', nothingYetSub: 'কিছু কিনেছ? + বাটনে ট্যাপ করো।',
@@ -128,7 +129,8 @@ const bn: Record<Key, string> = {
   whereWent: 'কোথায় গেল', plan: 'মাসের প্ল্যান', monthly: 'মাসের টাকা', monthlySub: 'বেতন, হাতখরচ, টিউশনি',
   comes: 'আসে {n} তারিখে', notSet: 'দেওয়া নেই', saving: 'আলাদা রাখি', savingSub: 'আগেই বাদ যায়',
   bills: 'বিল', paid: 'দেওয়া হয়েছে', due: '{d} দিতে হবে', everything: 'সব হিসাব', more: 'আরও দেখো', emptyMonth: 'এই মাসে কোনো হিসাব নেই।',
-  clear: 'সব দেখাও', onDay: '{d} খরচ', tapBar: 'বারের ওপর আঙুল টানলে দিনের খরচ দেখাবে', avgDay: 'গড়ে দিনে {x}', inMonth: '{d} মাসের খরচ', avgMonth: 'গড়ে মাসে {x}', avgDayBills: 'গড়ে দিনে {x}, বিল বাদে',
+  clear: 'সব দেখাও', onDay: '{d} খরচ', tapBar: 'চার্টের ওপর আঙুল টানলে দিনের হিসাব দেখাবে', avgDay: 'গড়ে দিনে {x}', perMonth: 'মাসে {x}', onAvg: 'গড়ে',
+  moLess: 'এক মাস আগের চেয়ে {x} কম', moMore: 'এক মাস আগের চেয়ে {x} বেশি', moSame: 'এক মাস আগের সমান',
 
   why: 'হিসাবটা যেভাবে হলো', whyPlan: 'তোমার মাসের প্ল্যান থেকে', whyCash: 'এখন হাতে যা আছে তা থেকে',
   whyCashNote: 'মাসের প্ল্যানের চেয়ে এটা কম হলে আমরা এটাই ধরি, যাতে সংখ্যাটা সত্যিই তোমার হাতে থাকে।',
@@ -154,7 +156,7 @@ const bn: Record<Key, string> = {
   language: 'ভাষা', theme: 'লুক', light: 'লাইট', dark: 'ডার্ক', auto: 'অটো', backup: 'ব্যাকআপ', backupSub: 'Drive বা Files-এ কপি রাখো',
   lastBackup: 'শেষ কপি: {d}', restore: 'ফিরিয়ে আনো', restoreSub: 'আগের কপি থেকে আনো', restoreSure: 'অ্যাপের সব হিসাব বদলে এই কপির {n}টি হিসাব আসবে।',
   restoreGo: 'বদলে দাও', cancel: 'থাক', restoreBad: 'এটা Finora ব্যাকআপ নয়, অথবা ফাইলটা নষ্ট। কিছু বদলানো হয়নি।', restored: 'ফিরে এসেছে',
-  wipe: 'সব মুছে ফেলো', wipeSure: 'আবার ট্যাপ করো। আর ফেরানো যাবে না।', privacy: 'সব হিসাব শুধু এই ফোনেই থাকে। কোনো অ্যাকাউন্ট বা সার্ভার নেই।',
+  wipe: 'সব মুছে ফেলো', wipeSure: 'আবার ট্যাপ করো। আর ফেরানো যাবে না।', privacy: 'সব হিসাব শুধু এই ফোনেই থাকে। কোনো অ্যাকাউন্ট বা সার্ভার নেই।', owner: 'মালিক: Saad Ferozee',
   installApp: 'অ্যাপ ইনস্টল করো', installed: 'ইনস্টল করা আছে',
 
   insTitle: 'আগে Finora হোম স্ক্রিনে রাখো', insTitle2: 'Finora হোম স্ক্রিনে রাখো',
@@ -194,6 +196,12 @@ export const BILL: Record<Exclude<BillKind, 'custom'>, Record<Lang, string>> = {
 }
 
 const loc = (lang: Lang) => (lang === 'bn' ? 'bn-BD' : 'en-GB')
-export const fmtDate = (ms: number, lang: Lang, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(loc(lang), opts).format(ms)
+/** Phones don't agree on the short names of Bangla months: some write them out in full, and some shorten August to "আগ". */
+const BN_MONTHS = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে']
+export const fmtDate = (ms: number, lang: Lang, opts: Intl.DateTimeFormatOptions) => {
+  const f = new Intl.DateTimeFormat(loc(lang), opts)
+  if (lang === 'en' || opts.month !== 'short') return f.format(ms)
+  return f.formatToParts(ms).map((p) => (p.type === 'month' ? BN_MONTHS[new Date(ms).getMonth()] : p.value)).join('')
+}
 export const fmtTime = (ms: number, lang: Lang) => new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: 'numeric', minute: '2-digit' }).format(ms)
 export const digits = (n: number, lang: Lang) => (lang === 'bn' ? toBnDigits(String(n)) : String(n))
